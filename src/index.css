@@ -1,0 +1,183 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Definition of the design system. All colors, gradients, fonts, etc should be defined here. 
+All colors MUST be HSL.
+*/
+
+@layer base {
+  :root {
+    --background: 0 0% 100%;
+    --foreground: 0 80% 15%;
+
+    --card: 0 0% 100%;
+    --card-foreground: 0 80% 15%;
+
+    --popover: 0 0% 100%;
+    --popover-foreground: 0 80% 15%;
+
+    --primary: 0 84% 60%;
+    --primary-foreground: 0 0% 100%;
+    --primary-glow: 0 84% 70%;
+
+    --secondary: 24 100% 50%;
+    --secondary-foreground: 0 0% 100%;
+
+    --muted: 0 20% 95%;
+    --muted-foreground: 0 15% 45%;
+
+    --accent: 33 100% 50%;
+    --accent-foreground: 0 0% 100%;
+
+    --destructive: 0 84% 40%;
+    --destructive-foreground: 0 0% 100%;
+
+    --border: 0 20% 90%;
+    --input: 0 20% 90%;
+    --ring: 0 84% 60%;
+
+    --radius: 0.75rem;
+
+    /* E-commerce specific tokens */
+    --success: 142 71% 45%;
+    --warning: 38 92% 50%;
+    --info: 199 89% 48%;
+    
+    /* Gradients - Red to Orange */
+    --gradient-primary: linear-gradient(135deg, hsl(0 84% 60%), hsl(24 100% 50%));
+    --gradient-secondary: linear-gradient(135deg, hsl(14 100% 60%), hsl(33 100% 50%));
+    --gradient-hero: linear-gradient(135deg, hsl(0 84% 60% / 0.95), hsl(24 100% 50% / 0.95));
+    
+    /* Shadows */
+    --shadow-sm: 0 1px 2px 0 hsl(0 80% 15% / 0.05);
+    --shadow-md: 0 4px 6px -1px hsl(0 80% 15% / 0.1);
+    --shadow-lg: 0 10px 15px -3px hsl(0 80% 15% / 0.1);
+    --shadow-xl: 0 20px 25px -5px hsl(0 80% 15% / 0.1);
+    --shadow-glow: 0 0 20px hsl(0 84% 60% / 0.3);
+    
+    /* Transitions */
+    --transition-base: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+    --transition-smooth: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  }
+
+  .dark {
+    --background: 0 50% 8%;
+    --foreground: 0 0% 98%;
+
+    --card: 0 45% 12%;
+    --card-foreground: 0 0% 98%;
+
+    --popover: 0 45% 12%;
+    --popover-foreground: 0 0% 98%;
+
+    --primary: 0 84% 65%;
+    --primary-foreground: 0 0% 100%;
+    --primary-glow: 0 84% 75%;
+
+    --secondary: 24 100% 55%;
+    --secondary-foreground: 0 0% 100%;
+
+    --muted: 0 30% 20%;
+    --muted-foreground: 0 15% 65%;
+
+    --accent: 33 100% 55%;
+    --accent-foreground: 0 0% 100%;
+
+    --destructive: 0 62% 35%;
+    --destructive-foreground: 0 0% 100%;
+
+    --border: 0 30% 20%;
+    --input: 0 30% 20%;
+    --ring: 0 84% 65%;
+
+    --success: 142 71% 45%;
+    --warning: 38 92% 50%;
+    --info: 199 89% 48%;
+    
+    --gradient-primary: linear-gradient(135deg, hsl(0 84% 65%), hsl(24 100% 55%));
+    --gradient-secondary: linear-gradient(135deg, hsl(14 100% 60%), hsl(33 100% 55%));
+    --gradient-hero: linear-gradient(135deg, hsl(0 84% 60% / 0.95), hsl(24 100% 50% / 0.95));
+    
+    --shadow-sm: 0 1px 2px 0 hsl(0 0% 0% / 0.05);
+    --shadow-md: 0 4px 6px -1px hsl(0 0% 0% / 0.2);
+    --shadow-lg: 0 10px 15px -3px hsl(0 0% 0% / 0.3);
+    --shadow-xl: 0 20px 25px -5px hsl(0 0% 0% / 0.4);
+    --shadow-glow: 0 0 20px hsl(0 84% 65% / 0.4);
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+
+  body {
+    @apply bg-background text-foreground antialiased;
+  }
+
+  /* Smooth scrolling */
+  html {
+    scroll-behavior: smooth;
+  }
+}
+
+@layer components {
+  /* Gradient backgrounds */
+  .bg-gradient-primary {
+    background: var(--gradient-primary);
+  }
+
+  .bg-gradient-secondary {
+    background: var(--gradient-secondary);
+  }
+
+  .bg-gradient-hero {
+    background: var(--gradient-hero);
+  }
+
+  /* Custom shadows */
+  .shadow-custom-sm {
+    box-shadow: var(--shadow-sm);
+  }
+
+  .shadow-custom-md {
+    box-shadow: var(--shadow-md);
+  }
+
+  .shadow-custom-lg {
+    box-shadow: var(--shadow-lg);
+  }
+
+  .shadow-custom-xl {
+    box-shadow: var(--shadow-xl);
+  }
+
+  .shadow-glow {
+    box-shadow: var(--shadow-glow);
+  }
+
+  /* Transitions */
+  .transition-base {
+    transition: var(--transition-base);
+  }
+
+  .transition-smooth {
+    transition: var(--transition-smooth);
+  }
+
+  /* Product card hover effect */
+  .product-card-hover {
+    @apply transition-smooth hover:shadow-custom-lg hover:-translate-y-1;
+  }
+
+  /* Button gradient effect */
+  .btn-gradient {
+    @apply bg-gradient-primary text-primary-foreground hover:opacity-90 transition-base;
+  }
+
+  /* Glass morphism effect */
+  .glass {
+    @apply bg-background/80 backdrop-blur-md border border-border;
+  }
+}

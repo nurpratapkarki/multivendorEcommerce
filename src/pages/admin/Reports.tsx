@@ -1,0 +1,216 @@
+import { useState } from 'react';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import {
+  DollarSign,
+  TrendingUp,
+  Users,
+  Package,
+  ShoppingBag,
+  Download,
+  Calendar,
+  BarChart3
+} from 'lucide-react';
+import { toast } from 'sonner';
+import { AdminLayout } from '@/components/Layout/AdminLayout';
+
+const AdminReports = () => {
+  const [dateRange, setDateRange] = useState('last-30-days');
+
+  const handleExportReport = (format: string) => {
+    toast.success(`Exporting report as ${format.toUpperCase()}...`);
+  };
+
+  // Sales Data
+  const salesData = {
+    totalSales: 124567.89,
+    totalOrders: 1234,
+    averageOrderValue: 100.95,
+    growth: 15.3,
+    byVendor: [
+      { vendor: 'TechStore', sales: 45678.90, orders: 456, commission: 4567.89 },
+      { vendor: 'FashionHub', sales: 34567.80, orders: 345, commission: 3456.78 },
+      { vendor: 'HomeGoods', sales: 23456.70, orders: 234, commission: 2345.67 },
+      { vendor: 'SportsZone', sales: 20864.49, orders: 199, commission: 2086.45 },
+    ],
+    byCategory: [
+      { category: 'Electronics', sales: 45678.90, percentage: 36.7 },
+      { category: 'Fashion', sales: 34567.80, percentage: 27.8 },
+      { category: 'Home & Living', sales: 23456.70, percentage: 18.8 },
+      { category: 'Sports', sales: 20864.49, percentage: 16.7 },
+    ],
+  };
+
+  return (
+    <AdminLayout title="Reports" description="View and export platform reports">
+      <div className="min-h-screen bg-background p-6">
+        <div className="max-w-7xl mx-auto">
+          <div className="flex flex-col md:flex-row md:items-center md:justify-between mb-6">
+            <div>
+              <h1 className="text-3xl font-bold mb-2">Reports & Analytics</h1>
+              <p className="text-muted-foreground">Comprehensive platform insights and metrics</p>
+            </div>
+            <div className="flex gap-2 mt-4 md:mt-0">
+              <Button variant="outline" onClick={() => handleExportReport('csv')}>
+                <Download className="w-4 h-4 mr-2" />
+                Export CSV
+              </Button>
+              <Button variant="outline" onClick={() => handleExportReport('pdf')}>
+                <Download className="w-4 h-4 mr-2" />
+                Export PDF
+              </Button>
+            </div>
+          </div>
+
+          {/* Date Range Selector */}
+          <Card className="mb-6">
+            <CardContent className="p-4">
+              <div className="flex flex-col md:flex-row gap-4">
+                <div className="flex-1">
+                  <Label htmlFor="dateRange">Date Range</Label>
+                  <Select value={dateRange} onValueChange={setDateRange}>
+                    <SelectTrigger>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="today">Today</SelectItem>
+                      <SelectItem value="yesterday">Yesterday</SelectItem>
+                      <SelectItem value="last-7-days">Last 7 Days</SelectItem>
+                      <SelectItem value="last-30-days">Last 30 Days</SelectItem>
+                      <SelectItem value="this-month">This Month</SelectItem>
+                      <SelectItem value="last-month">Last Month</SelectItem>
+                      <SelectItem value="this-year">This Year</SelectItem>
+                      <SelectItem value="custom">Custom Range</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+                {dateRange === 'custom' && (
+                  <>
+                    <div className="flex-1">
+                      <Label htmlFor="startDate">Start Date</Label>
+                      <Input type="date" id="startDate" />
+                    </div>
+                    <div className="flex-1">
+                      <Label htmlFor="endDate">End Date</Label>
+                      <Input type="date" id="endDate" />
+                    </div>
+                  </>
+                )}
+                <div className="flex items-end">
+                  <Button variant="gradient">
+                    <Calendar className="w-4 h-4 mr-2" />
+                    Apply
+                  </Button>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+
+          {/* Key Metrics */}
+          <div className="grid md:grid-cols-4 gap-4 mb-6">
+            <Card>
+              <CardContent className="p-6">
+                <div className="flex items-center justify-between mb-2">
+                  <p className="text-sm text-muted-foreground">Total Sales</p>
+                  <DollarSign className="w-4 h-4 text-muted-foreground" />
+                </div>
+                <p className="text-2xl font-bold">${salesData.totalSales.toLocaleString()}</p>
+                <p className="text-xs text-success mt-1">+{salesData.growth}% from last period</p>
+              </CardContent>
+            </Card>
+            <Card>
+              <CardContent className="p-6">
+                <div className="flex items-center justify-between mb-2">
+                  <p className="text-sm text-muted-foreground">Total Orders</p>
+                  <ShoppingBag className="w-4 h-4 text-muted-foreground" />
+                </div>
+                <p className="text-2xl font-bold">{salesData.totalOrders.toLocaleString()}</p>
+                <p className="text-xs text-muted-foreground mt-1">Completed orders</p>
+              </CardContent>
+            </Card>
+            <Card>
+              <CardContent className="p-6">
+                <div className="flex items-center justify-between mb-2">
+                  <p className="text-sm text-muted-foreground">Avg Order Value</p>
+                  <TrendingUp className="w-4 h-4 text-muted-foreground" />
+                </div>
+                <p className="text-2xl font-bold">${salesData.averageOrderValue.toFixed(2)}</p>
+                <p className="text-xs text-muted-foreground mt-1">Per transaction</p>
+              </CardContent>
+            </Card>
+            <Card>
+              <CardContent className="p-6">
+                <div className="flex items-center justify-between mb-2">
+                  <p className="text-sm text-muted-foreground">Growth</p>
+                  <BarChart3 className="w-4 h-4 text-muted-foreground" />
+                </div>
+                <p className="text-2xl font-bold">+{salesData.growth}%</p>
+                <p className="text-xs text-success mt-1">Compared to last period</p>
+              </CardContent>
+            </Card>
+          </div>
+
+          {/* Sales by Vendor */}
+          <Card className="mb-6">
+            <CardHeader>
+              <CardTitle>Sales by Vendor</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="overflow-x-auto">
+                <table className="w-full">
+                  <thead className="border-b">
+                    <tr>
+                      <th className="text-left p-3">Vendor</th>
+                      <th className="text-right p-3">Sales</th>
+                      <th className="text-right p-3">Orders</th>
+                      <th className="text-right p-3">Commission</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {salesData.byVendor.map((vendor, index) => (
+                      <tr key={index} className="border-b hover:bg-muted/50">
+                        <td className="p-3 font-medium">{vendor.vendor}</td>
+                        <td className="p-3 text-right">${vendor.sales.toLocaleString()}</td>
+                        <td className="p-3 text-right">{vendor.orders}</td>
+                        <td className="p-3 text-right text-success">${vendor.commission.toLocaleString()}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </CardContent>
+          </Card>
+
+          {/* Sales by Category */}
+          <Card>
+            <CardHeader>
+              <CardTitle>Sales by Category</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              {salesData.byCategory.map((cat, index) => (
+                <div key={index}>
+                  <div className="flex items-center justify-between mb-2">
+                    <span className="text-sm font-medium">{cat.category}</span>
+                    <span className="text-sm font-bold">${cat.sales.toLocaleString()}</span>
+                  </div>
+                  <div className="w-full bg-muted rounded-full h-2">
+                    <div
+                      className="bg-gradient-primary h-2 rounded-full"
+                      style={{ width: `${cat.percentage}%` }}
+                    />
+                  </div>
+                </div>
+              ))}
+            </CardContent>
+          </Card>
+        </div>
+      </div>
+    </AdminLayout>
+  );
+};
+
+export default AdminReports;
