@@ -1,47 +1,52 @@
+import { useState, useEffect } from 'react';
 import { VendorLayout } from '@/components/Layout/VendorLayout';
-import { VendorSidebar } from '@/components/vendor/VendorSidebar';
 import { Button } from '@/components/ui/button';
-import { Package, Truck, CheckCircle, XCircle } from 'lucide-react';
+import { Package, Truck, CheckCircle, XCircle, Eye } from 'lucide-react';
+import { getOrders } from '@/Api/ApiService';
+import type { Order } from '@/types';
+import { toast } from 'sonner';
+import { Link } from 'react-router-dom';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 
 const VendorOrders = () => {
-  const orders = [
-    {
-      id: 'ORD-001',
-      customer: 'John Doe',
-      email: 'john@example.com',
-      products: 2,
-      total: 349.98,
-      status: 'pending',
-      date: '2025-01-15',
-    },
-    {
-      id: 'ORD-002',
-      customer: 'Jane Smith',
-      email: 'jane@example.com',
-      products: 1,
-      total: 149.99,
-      status: 'shipped',
-      date: '2025-01-14',
-    },
-    {
-      id: 'ORD-003',
-      customer: 'Mike Johnson',
-      email: 'mike@example.com',
-      products: 3,
-      total: 529.97,
-      status: 'delivered',
-      date: '2025-01-13',
-    },
-    {
-      id: 'ORD-004',
-      customer: 'Sarah Wilson',
-      email: 'sarah@example.com',
-      products: 1,
-      total: 199.99,
-      status: 'cancelled',
-      date: '2025-01-12',
-    },
-  ];
+  const [orders, setOrders] = useState<Order[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [statusFilter, setStatusFilter] = useState<string>('all');
+
+  useEffect(() => {
+    fetchOrders();
+  }, [statusFilter]);
+
+  const fetchOrders = async () => {
+    try {
+      setLoading(true);
+      const params: any = {};
+      if (statusFilter !== 'all') {
+        params.status = statusFilter;
+      }
+      const data = await getOrders(params);
+      setOrders(data);
+    } catch (error) {
+      console.error('Error fetching orders:', error);
+      toast.error('Failed to load orders');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // Calculate order stats
+  const orderStats = {
+    pending: orders.filter(o => o.status === 'pending').length,
+    shipped: orders.filter(o => o.status === 'shipped').length,
+    delivered: orders.filter(o => o.status === 'delivered').length,
+    cancelled: orders.filter(o => o.status === 'cancelled').length,
+  };
 
   const getStatusIcon = (status: string) => {
     switch (status) {
@@ -66,12 +71,30 @@ const VendorOrders = () => {
   return (
     <VendorLayout title="Orders" description="View and manage your orders">
       <div className="flex min-h-screen bg-background">
-      
+
 
         <main className="flex-1 p-6">
           <div className="mb-6">
             <h1 className="text-3xl font-bold mb-2">Orders</h1>
             <p className="text-muted-foreground">Manage and track your orders</p>
+          </div>
+
+          {/* Filter */}
+          <div className="mb-6">
+            <Select value={statusFilter} onValueChange={setStatusFilter}>
+              <SelectTrigger className="w-[200px]">
+                <SelectValue placeholder="Filter by status" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All Orders</SelectItem>
+                <SelectItem value="pending">Pending</SelectItem>
+                <SelectItem value="confirmed">Confirmed</SelectItem>
+                <SelectItem value="processing">Processing</SelectItem>
+                <SelectItem value="shipped">Shipped</SelectItem>
+                <SelectItem value="delivered">Delivered</SelectItem>
+                <SelectItem value="cancelled">Cancelled</SelectItem>
+              </SelectContent>
+            </Select>
           </div>
 
           {/* Order Stats */}
@@ -82,7 +105,7 @@ const VendorOrders = () => {
                   <Package className="w-5 h-5 text-warning" />
                 </div>
                 <div>
-                  <p className="text-2xl font-bold">12</p>
+                  <p className="text-2xl font-bold">{orderStats.pending}</p>
                   <p className="text-sm text-muted-foreground">Pending</p>
                 </div>
               </div>
@@ -93,7 +116,7 @@ const VendorOrders = () => {
                   <Truck className="w-5 h-5 text-info" />
                 </div>
                 <div>
-                  <p className="text-2xl font-bold">8</p>
+                  <p className="text-2xl font-bold">{orderStats.shipped}</p>
                   <p className="text-sm text-muted-foreground">Shipped</p>
                 </div>
               </div>
@@ -104,7 +127,7 @@ const VendorOrders = () => {
                   <CheckCircle className="w-5 h-5 text-success" />
                 </div>
                 <div>
-                  <p className="text-2xl font-bold">156</p>
+                  <p className="text-2xl font-bold">{orderStats.delivered}</p>
                   <p className="text-sm text-muted-foreground">Delivered</p>
                 </div>
               </div>
@@ -115,7 +138,7 @@ const VendorOrders = () => {
                   <XCircle className="w-5 h-5 text-destructive" />
                 </div>
                 <div>
-                  <p className="text-2xl font-bold">3</p>
+                  <p className="text-2xl font-bold">{orderStats.cancelled}</p>
                   <p className="text-sm text-muted-foreground">Cancelled</p>
                 </div>
               </div>
@@ -124,51 +147,64 @@ const VendorOrders = () => {
 
           {/* Orders Table */}
           <div className="bg-card border border-border rounded-lg overflow-hidden">
-            <div className="overflow-x-auto">
-              <table className="w-full">
-                <thead className="bg-muted">
-                  <tr>
-                    <th className="text-left p-4 font-semibold">Order ID</th>
-                    <th className="text-left p-4 font-semibold">Customer</th>
-                    <th className="text-left p-4 font-semibold">Date</th>
-                    <th className="text-left p-4 font-semibold">Products</th>
-                    <th className="text-left p-4 font-semibold">Total</th>
-                    <th className="text-left p-4 font-semibold">Status</th>
-                    <th className="text-right p-4 font-semibold">Actions</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {orders.map((order) => (
-                    <tr key={order.id} className="border-t border-border hover:bg-muted/50 transition-smooth">
-                      <td className="p-4 font-semibold">{order.id}</td>
-                      <td className="p-4">
-                        <div>
-                          <p className="font-medium">{order.customer}</p>
-                          <p className="text-sm text-muted-foreground">{order.email}</p>
-                        </div>
-                      </td>
-                      <td className="p-4 text-muted-foreground">{order.date}</td>
-                      <td className="p-4">{order.products} items</td>
-                      <td className="p-4 font-semibold">${order.total.toFixed(2)}</td>
-                      <td className="p-4">
-                        <span className={`inline-flex items-center gap-1 px-2 py-1 rounded text-xs font-medium ${getStatusColor(order.status)}`}>
-                          {getStatusIcon(order.status)}
-                          {order.status.charAt(0).toUpperCase() + order.status.slice(1)}
-                        </span>
-                      </td>
-                      <td className="p-4">
-                        <div className="flex items-center justify-end gap-2">
-                          <Button variant="outline" size="sm">View</Button>
-                          {order.status === 'pending' && (
-                            <Button variant="default" size="sm">Process</Button>
-                          )}
-                        </div>
-                      </td>
+            {loading ? (
+              <div className="p-8 text-center text-muted-foreground">
+                Loading orders...
+              </div>
+            ) : orders.length === 0 ? (
+              <div className="p-8 text-center text-muted-foreground">
+                No orders found
+              </div>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full">
+                  <thead className="bg-muted">
+                    <tr>
+                      <th className="text-left p-4 font-semibold">Order ID</th>
+                      <th className="text-left p-4 font-semibold">Customer</th>
+                      <th className="text-left p-4 font-semibold">Date</th>
+                      <th className="text-left p-4 font-semibold">Items</th>
+                      <th className="text-left p-4 font-semibold">Total</th>
+                      <th className="text-left p-4 font-semibold">Status</th>
+                      <th className="text-right p-4 font-semibold">Actions</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                  </thead>
+                  <tbody>
+                    {orders.map((order) => (
+                      <tr key={order.id} className="border-t border-border hover:bg-muted/50 transition-smooth">
+                        <td className="p-4 font-semibold">{order.order_number}</td>
+                        <td className="p-4">
+                          <div>
+                            <p className="font-medium">{order.customer_name || 'Customer'}</p>
+                          </div>
+                        </td>
+                        <td className="p-4 text-muted-foreground">
+                          {new Date(order.created_at).toLocaleDateString()}
+                        </td>
+                        <td className="p-4">{order.items?.length || 0} items</td>
+                        <td className="p-4 font-semibold">${Number(order.total).toFixed(2)}</td>
+                        <td className="p-4">
+                          <span className={`inline-flex items-center gap-1 px-2 py-1 rounded text-xs font-medium ${getStatusColor(order.status)}`}>
+                            {getStatusIcon(order.status)}
+                            {order.status.charAt(0).toUpperCase() + order.status.slice(1)}
+                          </span>
+                        </td>
+                        <td className="p-4">
+                          <div className="flex items-center justify-end gap-2">
+                            <Link to={`/vendor/orders/${order.id}`}>
+                              <Button variant="outline" size="sm">
+                                <Eye className="w-4 h-4 mr-1" />
+                                View
+                              </Button>
+                            </Link>
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
           </div>
         </main>
       </div>

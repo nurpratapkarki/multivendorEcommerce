@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -13,36 +13,46 @@ import {
   ShoppingBag,
   Download,
   Calendar,
-  BarChart3
+  BarChart3,
+  Loader2
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { AdminLayout } from '@/components/Layout/AdminLayout';
+import { getAdminReports } from '@/Api/ApiService';
 
 const AdminReports = () => {
   const [dateRange, setDateRange] = useState('last-30-days');
+  const [loading, setLoading] = useState(true);
+  const [salesData, setSalesData] = useState({
+    totalSales: 0,
+    totalOrders: 0,
+    averageOrderValue: 0,
+    growth: 0,
+    byVendor: [] as Array<{ vendor: string; sales: number; orders: number; commission: number }>,
+    byCategory: [] as Array<{ category: string; sales: number; percentage: number }>,
+  });
+
+  useEffect(() => {
+    fetchReports();
+  }, [dateRange]);
+
+  const fetchReports = async () => {
+    try {
+      setLoading(true);
+      const data = await getAdminReports({ range: dateRange });
+      setSalesData(data);
+    } catch (err: any) {
+      console.error('Failed to fetch reports:', err);
+      toast.error('Failed to load reports', {
+        description: err.message || 'Please try again later',
+      });
+    } finally {
+      setLoading(false);
+    }
+  };
 
   const handleExportReport = (format: string) => {
     toast.success(`Exporting report as ${format.toUpperCase()}...`);
-  };
-
-  // Sales Data
-  const salesData = {
-    totalSales: 124567.89,
-    totalOrders: 1234,
-    averageOrderValue: 100.95,
-    growth: 15.3,
-    byVendor: [
-      { vendor: 'TechStore', sales: 45678.90, orders: 456, commission: 4567.89 },
-      { vendor: 'FashionHub', sales: 34567.80, orders: 345, commission: 3456.78 },
-      { vendor: 'HomeGoods', sales: 23456.70, orders: 234, commission: 2345.67 },
-      { vendor: 'SportsZone', sales: 20864.49, orders: 199, commission: 2086.45 },
-    ],
-    byCategory: [
-      { category: 'Electronics', sales: 45678.90, percentage: 36.7 },
-      { category: 'Fashion', sales: 34567.80, percentage: 27.8 },
-      { category: 'Home & Living', sales: 23456.70, percentage: 18.8 },
-      { category: 'Sports', sales: 20864.49, percentage: 16.7 },
-    ],
   };
 
   return (
@@ -55,11 +65,11 @@ const AdminReports = () => {
               <p className="text-muted-foreground">Comprehensive platform insights and metrics</p>
             </div>
             <div className="flex gap-2 mt-4 md:mt-0">
-              <Button variant="outline" onClick={() => handleExportReport('csv')}>
+              <Button variant="outline" onClick={() => handleExportReport('csv')} disabled={loading}>
                 <Download className="w-4 h-4 mr-2" />
                 Export CSV
               </Button>
-              <Button variant="outline" onClick={() => handleExportReport('pdf')}>
+              <Button variant="outline" onClick={() => handleExportReport('pdf')} disabled={loading}>
                 <Download className="w-4 h-4 mr-2" />
                 Export PDF
               </Button>
@@ -88,7 +98,7 @@ const AdminReports = () => {
                     </SelectContent>
                   </Select>
                 </div>
-                {dateRange === 'custom' && (
+                {dateRange === 'custom' ? (
                   <>
                     <div className="flex-1">
                       <Label htmlFor="startDate">Start Date</Label>
@@ -99,9 +109,9 @@ const AdminReports = () => {
                       <Input type="date" id="endDate" />
                     </div>
                   </>
-                )}
+                ) : null}
                 <div className="flex items-end">
-                  <Button variant="gradient">
+                  <Button variant="gradient" onClick={fetchReports}>
                     <Calendar className="w-4 h-4 mr-2" />
                     Apply
                   </Button>
@@ -110,49 +120,61 @@ const AdminReports = () => {
             </CardContent>
           </Card>
 
+          {/* Loading State */}
+          {loading && (
+            <div className="flex items-center justify-center py-12">
+              <div className="text-center">
+                <Loader2 className="w-8 h-8 animate-spin mx-auto mb-4 text-primary" />
+                <p className="text-muted-foreground">Loading reports...</p>
+              </div>
+            </div>
+          )}
+
           {/* Key Metrics */}
-          <div className="grid md:grid-cols-4 gap-4 mb-6">
-            <Card>
-              <CardContent className="p-6">
-                <div className="flex items-center justify-between mb-2">
-                  <p className="text-sm text-muted-foreground">Total Sales</p>
-                  <DollarSign className="w-4 h-4 text-muted-foreground" />
-                </div>
-                <p className="text-2xl font-bold">${salesData.totalSales.toLocaleString()}</p>
-                <p className="text-xs text-success mt-1">+{salesData.growth}% from last period</p>
-              </CardContent>
-            </Card>
-            <Card>
-              <CardContent className="p-6">
-                <div className="flex items-center justify-between mb-2">
-                  <p className="text-sm text-muted-foreground">Total Orders</p>
-                  <ShoppingBag className="w-4 h-4 text-muted-foreground" />
-                </div>
-                <p className="text-2xl font-bold">{salesData.totalOrders.toLocaleString()}</p>
-                <p className="text-xs text-muted-foreground mt-1">Completed orders</p>
-              </CardContent>
-            </Card>
-            <Card>
-              <CardContent className="p-6">
-                <div className="flex items-center justify-between mb-2">
-                  <p className="text-sm text-muted-foreground">Avg Order Value</p>
-                  <TrendingUp className="w-4 h-4 text-muted-foreground" />
-                </div>
-                <p className="text-2xl font-bold">${salesData.averageOrderValue.toFixed(2)}</p>
-                <p className="text-xs text-muted-foreground mt-1">Per transaction</p>
-              </CardContent>
-            </Card>
-            <Card>
-              <CardContent className="p-6">
-                <div className="flex items-center justify-between mb-2">
-                  <p className="text-sm text-muted-foreground">Growth</p>
-                  <BarChart3 className="w-4 h-4 text-muted-foreground" />
-                </div>
-                <p className="text-2xl font-bold">+{salesData.growth}%</p>
-                <p className="text-xs text-success mt-1">Compared to last period</p>
-              </CardContent>
-            </Card>
-          </div>
+          {!loading ? (
+            <div className="grid md:grid-cols-4 gap-4 mb-6">
+              <Card>
+                <CardContent className="p-6">
+                  <div className="flex items-center justify-between mb-2">
+                    <p className="text-sm text-muted-foreground">Total Sales</p>
+                    <DollarSign className="w-4 h-4 text-muted-foreground" />
+                  </div>
+                  <p className="text-2xl font-bold">${salesData.totalSales.toLocaleString()}</p>
+                  <p className="text-xs text-success mt-1">+{salesData.growth}% from last period</p>
+                </CardContent>
+              </Card>
+              <Card>
+                <CardContent className="p-6">
+                  <div className="flex items-center justify-between mb-2">
+                    <p className="text-sm text-muted-foreground">Total Orders</p>
+                    <ShoppingBag className="w-4 h-4 text-muted-foreground" />
+                  </div>
+                  <p className="text-2xl font-bold">{salesData.totalOrders.toLocaleString()}</p>
+                  <p className="text-xs text-muted-foreground mt-1">Completed orders</p>
+                </CardContent>
+              </Card>
+              <Card>
+                <CardContent className="p-6">
+                  <div className="flex items-center justify-between mb-2">
+                    <p className="text-sm text-muted-foreground">Avg Order Value</p>
+                    <TrendingUp className="w-4 h-4 text-muted-foreground" />
+                  </div>
+                  <p className="text-2xl font-bold">${salesData.averageOrderValue.toFixed(2)}</p>
+                  <p className="text-xs text-muted-foreground mt-1">Per transaction</p>
+                </CardContent>
+              </Card>
+              <Card>
+                <CardContent className="p-6">
+                  <div className="flex items-center justify-between mb-2">
+                    <p className="text-sm text-muted-foreground">Growth</p>
+                    <BarChart3 className="w-4 h-4 text-muted-foreground" />
+                  </div>
+                  <p className="text-2xl font-bold">+{salesData.growth}%</p>
+                  <p className="text-xs text-success mt-1">Compared to last period</p>
+                </CardContent>
+              </Card>
+            </div>
+          ) : null}
 
           {/* Sales by Vendor */}
           <Card className="mb-6">

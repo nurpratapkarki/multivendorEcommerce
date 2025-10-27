@@ -1,75 +1,50 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
-import { Search, User, Mail, ShoppingBag, Eye, AlertCircle } from 'lucide-react';
+import { Search, User, Mail, ShoppingBag, Eye, AlertCircle, Loader2 } from 'lucide-react';
 import { AdminLayout } from '@/components/Layout/AdminLayout';
-
-interface Customer {
-  id: string;
-  name: string;
-  email: string;
-  orders: number;
-  totalSpent: number;
-  joinedDate: string;
-  status: 'active' | 'inactive';
-  loyaltyPoints: number;
-}
+import { getUsers } from '@/Api/ApiService';
+import type { BaseUser } from '@/types';
+import { toast } from 'sonner';
 
 const Customers = () => {
   const [searchTerm, setSearchTerm] = useState('');
-  const [customers] = useState<Customer[]>([
-    {
-      id: '1',
-      name: 'Alice Johnson',
-      email: 'alice@example.com',
-      orders: 12,
-      totalSpent: 2450,
-      joinedDate: '2025-05-10',
-      status: 'active',
-      loyaltyPoints: 450,
-    },
-    {
-      id: '2',
-      name: 'Bob Smith',
-      email: 'bob@example.com',
-      orders: 8,
-      totalSpent: 1890,
-      joinedDate: '2025-06-15',
-      status: 'active',
-      loyaltyPoints: 320,
-    },
-    {
-      id: '3',
-      name: 'Carol Williams',
-      email: 'carol@example.com',
-      orders: 25,
-      totalSpent: 5670,
-      joinedDate: '2025-03-22',
-      status: 'active',
-      loyaltyPoints: 890,
-    },
-    {
-      id: '4',
-      name: 'David Brown',
-      email: 'david@example.com',
-      orders: 3,
-      totalSpent: 450,
-      joinedDate: '2025-08-05',
-      status: 'inactive',
-      loyaltyPoints: 50,
-    },
-  ]);
+  const [customers, setCustomers] = useState<BaseUser[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
-  const filteredCustomers = customers.filter(customer =>
-    customer.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    customer.email.toLowerCase().includes(searchTerm.toLowerCase())
-  );
+  useEffect(() => {
+    fetchCustomers();
+  }, []);
+
+  const fetchCustomers = async () => {
+    try {
+      setLoading(true);
+      setError(null);
+      const users = await getUsers({ role: 'customer' });
+      setCustomers(users);
+    } catch (err: any) {
+      console.error('Failed to fetch customers:', err);
+      setError(err.message || 'Failed to load customers');
+      toast.error('Failed to load customers', {
+        description: err.message || 'Please try again later',
+      });
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const filteredCustomers = customers.filter(customer => {
+    const fullName = `${customer.firstName} ${customer.lastName}`.toLowerCase();
+    const search = searchTerm.toLowerCase();
+    return fullName.includes(search) || customer.email.toLowerCase().includes(search);
+  });
 
   const totalCustomers = customers.length;
-  const activeCustomers = customers.filter(c => c.status === 'active').length;
-  const supportTickets = 2;
+  const activeCustomers = customers.filter(c => c.isActive).length;
+  const inactiveCustomers = customers.filter(c => !c.isActive).length;
 
   return (
     <AdminLayout title="Customers" description="Manage platform customers">
@@ -107,12 +82,12 @@ const Customers = () => {
             <Card>
               <CardHeader className="pb-3">
                 <CardTitle className="text-sm font-medium text-muted-foreground">
-                  Support Tickets
+                  Inactive Customers
                 </CardTitle>
               </CardHeader>
               <CardContent>
-                <div className="text-3xl font-bold text-error">{supportTickets}</div>
-                <p className="text-xs text-muted-foreground mt-1">Open requests</p>
+                <div className="text-3xl font-bold text-warning">{inactiveCustomers}</div>
+                <p className="text-xs text-muted-foreground mt-1">Inactive accounts</p>
               </CardContent>
             </Card>
           </div>
@@ -134,55 +109,64 @@ const Customers = () => {
           </div>
 
           {/* Customers List */}
-          <div className="space-y-4">
-            {filteredCustomers.map((customer) => (
-              <Card key={customer.id}>
-                <CardContent className="p-6">
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-4 flex-1">
-                      <div className="w-12 h-12 rounded-full bg-gradient-primary flex items-center justify-center">
-                        <User className="w-6 h-6 text-white" />
+          {loading ? (
+            <div className="flex items-center justify-center min-h-[400px]">
+              <Loader2 className="w-8 h-8 animate-spin text-primary" />
+            </div>
+          ) : error ? (
+            <div className="flex flex-col items-center justify-center min-h-[400px] space-y-4">
+              <p className="text-destructive">{error}</p>
+              <Button onClick={fetchCustomers}>Retry</Button>
+            </div>
+          ) : filteredCustomers.length === 0 ? (
+            <div className="flex flex-col items-center justify-center min-h-[400px] space-y-4">
+              <User className="w-16 h-16 text-muted-foreground" />
+              <p className="text-muted-foreground">No customers found</p>
+            </div>
+          ) : (
+            <div className="space-y-4">
+              {filteredCustomers.map((customer) => (
+                <Card key={customer.id}>
+                  <CardContent className="p-6">
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-4 flex-1">
+                        <div className="w-12 h-12 rounded-full bg-gradient-primary flex items-center justify-center">
+                          <User className="w-6 h-6 text-white" />
+                        </div>
+                        <div className="flex-1">
+                          <div className="flex items-center gap-2 mb-1">
+                            <h3 className="font-semibold">{customer.firstName} {customer.lastName}</h3>
+                            <Badge variant={customer.isActive ? 'default' : 'secondary'}>
+                              {customer.isActive ? 'active' : 'inactive'}
+                            </Badge>
+                          </div>
+                          <div className="flex items-center gap-1 text-sm text-muted-foreground mb-2">
+                            <Mail className="w-3 h-3" />
+                            {customer.email}
+                          </div>
+                          <div className="flex gap-4 text-sm">
+                            <span className="text-muted-foreground">
+                              Role: <strong>{customer.role}</strong>
+                            </span>
+                            <span className="text-muted-foreground">
+                              Joined {new Date(customer.dateJoined).toLocaleDateString()}
+                            </span>
+                          </div>
+                        </div>
                       </div>
-                      <div className="flex-1">
-                        <div className="flex items-center gap-2 mb-1">
-                          <h3 className="font-semibold">{customer.name}</h3>
-                          <Badge variant={customer.status === 'active' ? 'default' : 'secondary'}>
-                            {customer.status}
-                          </Badge>
-                        </div>
-                        <div className="flex items-center gap-1 text-sm text-muted-foreground mb-2">
-                          <Mail className="w-3 h-3" />
-                          {customer.email}
-                        </div>
-                        <div className="flex gap-4 text-sm">
-                          <span className="text-muted-foreground">
-                            <ShoppingBag className="w-3 h-3 inline mr-1" />
-                            <strong>{customer.orders}</strong> orders
-                          </span>
-                          <span className="text-muted-foreground">
-                            <strong>${customer.totalSpent.toLocaleString()}</strong> spent
-                          </span>
-                          <span className="text-muted-foreground">
-                            <strong>{customer.loyaltyPoints}</strong> points
-                          </span>
-                          <span className="text-muted-foreground">
-                            Joined {new Date(customer.joinedDate).toLocaleDateString()}
-                          </span>
-                        </div>
-                      </div>
-                    </div>
 
-                    <div className="flex gap-2">
-                      <Button variant="outline" size="sm" className="gap-2">
-                        <Eye className="w-4 h-4" />
-                        View Details
-                      </Button>
+                      <div className="flex gap-2">
+                        <Button variant="outline" size="sm" className="gap-2">
+                          <Eye className="w-4 h-4" />
+                          View Details
+                        </Button>
+                      </div>
                     </div>
-                  </div>
-                </CardContent>
-              </Card>
-            ))}
-          </div>
+                  </CardContent>
+                </Card>
+              ))}
+            </div>
+          )}
 
           {/* Support Tickets Section */}
           <Card className="mt-8">

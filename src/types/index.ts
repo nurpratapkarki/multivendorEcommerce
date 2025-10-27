@@ -1,18 +1,55 @@
 // ==================== USER TYPES ====================
-
 export type UserRole = 'customer' | 'vendor' | 'admin';
 
 export interface BaseUser {
   id: string;
   email: string;
   role: UserRole;
-  firstName: string;
-  lastName: string;
+  firstName?: string;
+  lastName?: string;
+  first_name?: string; // Backend field name
+  last_name?: string; // Backend field name
   phone?: string;
   avatar?: string;
-  isActive: boolean;
-  dateJoined: string;
+  isActive?: boolean;
+  is_active?: boolean; // Backend field name
+  dateJoined?: string;
+  date_joined?: string; // Backend field name
   lastLogin?: string;
+  last_login?: string; // Backend field name
+}
+
+export interface AuthTokens {
+  accessToken: string;
+  refreshToken: string;
+  expiresIn: number; // seconds
+}
+
+export interface AuthUser {
+  id: string;
+  email: string;
+  role: UserRole;
+  firstName?: string;
+  lastName?: string;
+  phone?: string;
+}
+
+export interface LoginCredentials {
+  email: string;
+  password: string;
+  role: UserRole;
+}
+
+export interface SignupCredentials extends LoginCredentials {
+  firstName?: string;
+  lastName?: string;
+}
+
+export interface AuthResponse {
+  user: AuthUser;
+  tokens: AuthTokens;
+  status: string;
+  message: string;
 }
 
 export interface Customer extends BaseUser {
@@ -20,31 +57,48 @@ export interface Customer extends BaseUser {
   addresses: Address[];
   wishlist: string[]; // Product IDs
   recentlyViewed: string[]; // Product IDs
-  notifications: Notification[];
+  notifications: NotificationItem[];
 }
 
 export interface Vendor extends BaseUser {
   role: 'vendor';
-  businessName: string;
-  businessType: string;
-  description: string;
-  businessEmail: string;
-  businessPhone: string;
-  businessAddress: Address;
-  storeLogo?: string;
-  storeBanner?: string;
-  documents: VendorDocument[];
-  isApproved: boolean;
-  approvalStatus: 'pending' | 'approved' | 'rejected';
-  rejectionReason?: string;
-  totalProducts: number;
-  totalSales: number;
-  rating: number;
-  reviewCount: number;
-  refundPolicy?: string;
-  shippingPolicy?: string;
-  commission: number; // Percentage
-  paymentMethods: PaymentMethod[];
+  businessName?: string; // camelCase
+  business_name?: string; // snake_case from backend
+  businessType?: string; // camelCase
+  business_type?: string; // snake_case from backend
+  description?: string;
+  businessEmail?: string; // camelCase
+  business_email?: string; // snake_case from backend
+  businessPhone?: string; // camelCase
+  business_phone?: string; // snake_case from backend
+  businessAddress?: Address; // camelCase
+  business_address?: string; // snake_case from backend (ID)
+  business_address_detail?: Address; // Full address object from backend
+  storeLogo?: string; // camelCase
+  store_logo?: string; // snake_case from backend
+  storeBanner?: string; // camelCase
+  store_banner?: string; // snake_case from backend
+  documents?: VendorDocument[];
+  isApproved?: boolean; // camelCase
+  is_approved?: boolean; // snake_case from backend
+  approvalStatus?: 'pending' | 'approved' | 'rejected'; // camelCase
+  approval_status?: 'pending' | 'approved' | 'rejected'; // snake_case from backend
+  rejectionReason?: string; // camelCase
+  rejection_reason?: string; // snake_case from backend
+  totalProducts?: number; // camelCase
+  total_products?: number; // snake_case from backend
+  totalSales?: number; // camelCase
+  total_sales?: number; // snake_case from backend
+  rating?: number;
+  reviewCount?: number; // camelCase
+  review_count?: number; // snake_case from backend
+  refundPolicy?: string; // camelCase
+  refund_policy?: string; // snake_case from backend
+  shippingPolicy?: string; // camelCase
+  shipping_policy?: string; // snake_case from backend
+  commission?: number; // Percentage
+  paymentMethods?: PaymentMethod[];
+  user?: BaseUser; // User object from backend
 }
 
 export interface Admin extends BaseUser {
@@ -76,54 +130,86 @@ export type AdminPermission =
 
 export interface Product {
   id: string;
-  vendorId: string;
-  vendor: VendorInfo; // Simplified vendor info for product listing
+  vendorId?: string; // From backend: vendor_id
+  vendor_id?: string; // Backend field name
+  vendor_name?: string; // Backend field name
+  vendor?: VendorInfo; // Full vendor object (when available)
   name: string;
-  description: string;
-  category: string;
-  categoryId: string;
+  description?: string;
+  categoryId?: string; // From backend: category_id
+  category_id?: string; // Backend field name
+  category_name?: string; // Backend field name
+  category?: Category; // Full category object (when available)
   price: number;
-  originalPrice?: number;
+  originalPrice?: number; // From backend: original_price
+  original_price?: number; // Backend field name
   discount?: number;
-  stock: number;
-  inStock: boolean;
-  image: string;
-  images: string[];
-  tags: string[];
+  stock?: number;
+  stockQuantity?: number; // Alternative field name
+  stock_quantity?: number; // Backend field name
+  inStock?: boolean; // From backend: in_stock
+  in_stock?: boolean; // Backend field name
+  image?: string;
+  images?: ProductImage[] | string[]; // Can be array of objects or strings (deprecated, use product_images)
+  product_images?: ProductImage[]; // New field for multiple product images
+  tags?: string[];
   variants?: ProductVariant[];
   specifications?: Record<string, string>;
-  rating: number;
-  reviewCount: number;
-  reviews: Review[];
-  isActive: boolean;
-  isFeatured?: boolean;
-  isTrending?: boolean;
-  createdAt: string;
-  updatedAt: string;
+  rating?: number | string; // Can be number or string from backend
+  reviewCount?: number | string; // From backend: review_count
+  review_count?: number | string; // Backend field name
+  reviews?: Review[];
+  isActive?: boolean; // From backend: is_active
+  is_active?: boolean; // Backend field name
+  isFeatured?: boolean; // From backend: is_featured
+  is_featured?: boolean; // Backend field name
+  isTrending?: boolean; // From backend: is_trending
+  is_trending?: boolean; // Backend field name
+  createdAt?: string; // From backend: created_at
+  created_at?: string; // Backend field name
+  updatedAt?: string; // From backend: updated_at
+  updated_at?: string; // Backend field name
 }
 
 export interface VendorInfo {
   id: string;
   name: string;
+  businessName?: string;
+  business_name?: string;
   logo?: string;
-  rating: number;
-  totalProducts: number;
+  rating?: number;
+  totalProducts?: number;
+  total_products?: number;
+}
+
+export interface ProductVariantOption {
+  value: string; // e.g., "red", "M"
+  label: string; // e.g., "Red", "Medium"
+  available: boolean; // Whether this option is in stock
+  priceModifier?: number; // Additional cost for this specific option
 }
 
 export interface ProductVariant {
   id: string;
-  name: string; // e.g., "Color", "Size"
-  options: string[]; // e.g., ["Red", "Blue"], ["S", "M", "L"]
-  priceModifier?: number; // Additional cost for this variant
+  product?: string; // Product ID (from backend)
+  name: string; // e.g., "Color", "Size", "Material"
+  options: ProductVariantOption[]; // Array of variant options
+  price_modifier?: number; // Default price modifier for this variant type
+  priceModifier?: number; // Alternative field name
 }
 
 export interface ProductImage {
   id: string;
-  productId: string;
-  imageUrl: string;
+  productId?: string;
+  product_id?: string;
+  imageUrl?: string;
+  image_url?: string;
+  image?: string; // Backend field name
   altText?: string;
-  isPrimary: boolean;
-  order: number;
+  alt_text?: string;
+  isPrimary?: boolean;
+  is_primary?: boolean;
+  order?: number;
 }
 
 // ==================== CATEGORY TYPES ====================
@@ -135,6 +221,7 @@ export interface Category {
   description?: string;
   image: string;
   parentId?: string;
+  parent?: Category; // Optional parent category object
   children?: Category[];
   productCount: number;
   isActive: boolean;
@@ -145,11 +232,11 @@ export interface Category {
 
 export interface Order {
   id: string;
-  orderNumber: string;
-  customerId: string;
-  customer: CustomerInfo;
-  vendorId: string;
-  vendor: VendorInfo;
+  order_number: string;
+  customer: string | { id: string }; // UUID or object with id
+  customer_name?: string; // From serializer
+  vendor: string; // UUID
+  vendor_name?: string; // From serializer
   items: OrderItem[];
   subtotal: number;
   shipping: number;
@@ -157,19 +244,17 @@ export interface Order {
   discount: number;
   total: number;
   status: OrderStatus;
-  paymentStatus: PaymentStatus;
-  paymentMethod: string;
-  shippingAddress: Address;
-  billingAddress?: Address;
-  trackingNumber?: string;
+  payment_status: PaymentStatus;
+  payment_method: string;
+  shipping_address: Record<string, any>; // JSONField
+  billing_address?: Record<string, any>; // JSONField
+  tracking_number?: string;
   notes?: string;
-  createdAt: string;
-  updatedAt: string;
-  estimatedDelivery?: string;
-  deliveredAt?: string;
-  cancelledAt?: string;
-  refundRequest?: RefundRequest;
-  returnRequest?: ReturnRequest;
+  created_at: string;
+  updated_at: string;
+  estimated_delivery?: string;
+  delivered_at?: string;
+  cancelled_at?: string;
 }
 
 export interface CustomerInfo {
@@ -199,9 +284,10 @@ export type PaymentStatus =
 
 export interface OrderItem {
   id: string;
-  productId: string;
-  productName: string;
-  productImage: string;
+  order: string; // UUID
+  product: string; // UUID
+  product_name: string;
+  product_image: string;
   quantity: number;
   price: number;
   subtotal: number;
@@ -234,20 +320,28 @@ export interface CartItem {
 // ==================== ADDRESS TYPES ====================
 
 export interface Address {
+  customerId?: string;
   id: string;
-  userId: string;
+  user?: string; // Backend field
+  userId?: string; // Frontend field
   label?: string; // e.g., "Home", "Office"
-  fullName: string;
+  full_name?: string; // Backend field
+  fullName?: string; // Frontend field
   phone: string;
   street: string;
   street2?: string;
   city: string;
   state: string;
-  zipCode: string;
+  zip_code?: string; // Backend field
+  zipCode?: string; // Frontend field
   country: string;
-  isDefault: boolean;
-  createdAt: string;
-  updatedAt: string;
+  is_default?: boolean; // Backend field
+  full_address?: string; // Backend field
+  isDefault?: boolean; // Frontend field
+  created_at?: string; // Backend field
+  createdAt?: string; // Frontend field
+  updated_at?: string; // Backend field
+  updatedAt?: string; // Frontend field
 }
 
 // ==================== PAYMENT TYPES ====================
@@ -282,30 +376,29 @@ export interface Review {
   images?: string[];
   isVerifiedPurchase: boolean;
   helpfulCount: number;
-  createdAt: string;
-  updatedAt: string;
+  created_at?: string;
+  updated_at?: string;
   vendorResponse?: VendorResponse;
 }
 
 export interface VendorResponse {
   id: string;
+  reviewId: string;
   vendorId: string;
   comment: string;
   createdAt: string;
 }
 
-// ==================== NOTIFICATION TYPES ====================
+// ==================== NOTIFICATION ITEM TYPES ====================
 
-export interface Notification {
+export interface NotificationItem {
   id: string;
-  userId: string;
   type: NotificationType;
   title: string;
   message: string;
   link?: string;
-  isRead: boolean;
-  createdAt: string;
-  data?: Record<string, any>;
+  read: boolean;
+  timestamp: string;
 }
 
 export type NotificationType =
@@ -316,7 +409,8 @@ export type NotificationType =
   | 'promotion'
   | 'system'
   | 'vendor_approval'
-  | 'review';
+  | 'review'
+  | 'message';
 
 // ==================== REFUND & RETURN TYPES ====================
 
@@ -349,6 +443,7 @@ export interface ReturnRequest {
 }
 
 // ==================== ANALYTICS TYPES ====================
+// Note: These are computed/aggregated types, not stored in database
 
 export interface VendorAnalytics {
   vendorId: string;
@@ -393,28 +488,102 @@ export interface AdminAnalytics {
 
 export interface SystemSettings {
   id: string;
-  siteName: string;
-  siteDescription: string;
-  siteLogo: string;
-  contactEmail: string;
-  contactPhone: string;
-  defaultCommission: number;
-  currency: string;
-  taxRate: number;
-  shippingMethods: ShippingMethod[];
-  paymentGateways: PaymentGateway[];
-  socialMedia: Record<string, string>;
-  maintenanceMode: boolean;
-  updatedAt: string;
+
+  // General Settings
+  siteName?: string;
+  site_name?: string;
+  siteDescription?: string;
+  site_description?: string;
+  siteLogo?: string;
+  site_logo?: string;
+  contactEmail?: string;
+  contact_email?: string;
+  supportEmail?: string;
+  support_email?: string;
+  contactPhone?: string;
+  contact_phone?: string;
+
+  // Financial Settings
+  defaultCommission?: number;
+  default_commission?: number;
+  currency?: string;
+  taxRate?: number;
+  tax_rate?: number;
+
+  // Payment Gateway Settings
+  stripePublicKey?: string;
+  stripe_public_key?: string;
+  stripeSecretKey?: string;
+  stripe_secret_key?: string;
+  paypalClientId?: string;
+  paypal_client_id?: string;
+  paypalSecret?: string;
+  paypal_secret?: string;
+  testMode?: boolean;
+  payment_test_mode?: boolean;
+
+  // Shipping Settings
+  defaultShippingRate?: number;
+  default_shipping_rate?: number;
+  freeShippingThreshold?: number;
+  free_shipping_threshold?: number;
+
+  // Email/SMTP Settings
+  smtpHost?: string;
+  smtp_host?: string;
+  smtpPort?: number;
+  smtp_port?: number;
+  smtpUsername?: string;
+  smtp_username?: string;
+  smtpPassword?: string;
+  smtp_password?: string;
+  smtpUseTls?: boolean;
+  smtp_use_tls?: boolean;
+
+  // Notification Settings
+  pushNotifications?: boolean;
+  push_notifications_enabled?: boolean;
+  emailNotifications?: boolean;
+  email_notifications_enabled?: boolean;
+  smsGateway?: string;
+  sms_gateway?: string;
+
+  // SEO Settings
+  metaTitle?: string;
+  meta_title?: string;
+  metaDescription?: string;
+  meta_description?: string;
+  metaKeywords?: string;
+  meta_keywords?: string;
+  googleAnalyticsId?: string;
+  google_analytics_id?: string;
+
+  // Security Settings
+  sslEnforced?: boolean;
+  ssl_enforced?: boolean;
+  rateLimiting?: boolean;
+  rate_limiting_enabled?: boolean;
+
+  // System Settings
+  shippingMethods?: ShippingMethod[];
+  paymentGateways?: PaymentGateway[];
+  socialMedia?: Record<string, string>;
+  social_media?: Record<string, string>;
+  maintenanceMode?: boolean;
+  maintenance_mode?: boolean;
+  updatedAt?: string;
+  updated_at?: string;
 }
 
 export interface ShippingMethod {
   id: string;
   name: string;
   description: string;
-  cost: number;
-  estimatedDays: number;
-  isActive: boolean;
+  cost: number | string; // Can be number or string from backend
+  estimated_days?: number; // Backend field
+  estimatedDays?: number; // Frontend field
+  is_active?: boolean; // Backend field
+  isActive?: boolean; // Frontend field
 }
 
 export interface PaymentGateway {
@@ -441,4 +610,16 @@ export interface Policy {
   title: string;
   content: string;
   updatedAt: string;
+}
+
+// ==================== NOTIFICATION TYPES ====================
+
+export interface Notification {
+  id: string;
+  type: NotificationType;
+  title: string;
+  message: string;
+  link?: string;
+  read: boolean;
+  timestamp: string;
 }

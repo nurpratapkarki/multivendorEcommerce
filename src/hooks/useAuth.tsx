@@ -1,10 +1,21 @@
 import { createContext, useContext, useState, ReactNode, useEffect } from 'react';
-import { authService, AuthUser } from '@/services/AuthService';
+import { login as apiLogin, logout as apiLogout, getAuthToken, getStoredUser } from '@/Api/ApiService';
+import type { BaseUser } from '@/types';
 
 export type UserRole = 'customer' | 'vendor' | 'admin' | null;
 
+export interface AuthUser {
+    id: string;
+    email: string;
+    role: 'customer' | 'vendor' | 'admin';
+    firstName?: string;
+    lastName?: string;
+    phone?: string;
+}
+
 interface AuthContextType {
     user: AuthUser | null;
+    setUser: (user: AuthUser | null) => void;
     login: (email: string, password: string, role: UserRole) => Promise<void>;
     logout: () => Promise<void>;
     loading: boolean;
@@ -22,17 +33,26 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     useEffect(() => {
         const initAuth = async () => {
             try {
-                if (authService.isAuthenticated()) {
-                    const currentUser = await authService.getCurrentUser();
-                    if (currentUser) {
-                        setUser(currentUser);
+                const token = getAuthToken();
+                if (token) {
+                    const storedUser = getStoredUser();
+                    if (storedUser) {
+                        setUser({
+                            id: storedUser.id,
+                            email: storedUser.email,
+                            role: storedUser.role,
+                            firstName: storedUser.firstName,
+                            lastName: storedUser.lastName,
+                        });
                         setIsAuthenticated(true);
                     }
                 }
             } catch (error) {
                 console.error('Failed to initialize auth:', error);
                 // Clear invalid tokens
-                authService.clearTokens();
+                localStorage.removeItem('auth_token');
+                localStorage.removeItem('refresh_token');
+                localStorage.removeItem('user');
             } finally {
                 setLoading(false);
             }
@@ -42,14 +62,18 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     }, []);
 
     const login = async (email: string, password: string, role: UserRole) => {
-        if (!role) {
-            throw new Error('Role is required');
-        }
-
         setLoading(true);
         try {
-            const response = await authService.login({ email, password, role });
-            setUser(response.user);
+            // Role parameter is ignored by backend (auto-detected), but kept for compatibility
+            const response = await apiLogin({ email, password, role: role || 'customer' });
+            const authUser: AuthUser = {
+                id: response.user.id,
+                email: response.user.email,
+                role: response.user.role,
+                firstName: response.user.firstName,
+                lastName: response.user.lastName,
+            };
+            setUser(authUser);
             setIsAuthenticated(true);
         } catch (error) {
             console.error('Login failed:', error);
@@ -62,7 +86,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     const logout = async () => {
         setLoading(true);
         try {
-            await authService.logout();
+            await apiLogout();
             setUser(null);
             setIsAuthenticated(false);
         } catch (error) {
@@ -73,7 +97,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     };
 
     return (
-        <AuthContext.Provider value={{ user, login, logout, loading, isAuthenticated }}>
+        <AuthContext.Provider value={{ user, setUser, login, logout, loading, isAuthenticated }}>
             {children}
         </AuthContext.Provider>
     );

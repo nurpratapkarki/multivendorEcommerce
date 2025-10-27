@@ -1,53 +1,46 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
-import { Search, Shield, Users, Settings as SettingsIcon, Mail } from 'lucide-react';
+import { Search, Shield, Users, Settings as SettingsIcon, Mail, Loader2 } from 'lucide-react';
 import { AdminLayout } from '@/components/Layout/AdminLayout';
-
-interface User {
-  id: string;
-  name: string;
-  email: string;
-  role: 'customer' | 'vendor' | 'admin';
-  status: 'active' | 'suspended';
-  joinedDate: string;
-}
+import { getUsers } from '@/Api/ApiService';
+import type { BaseUser } from '@/types';
+import { toast } from 'sonner';
 
 const AdminUserManager = () => {
   const [searchTerm, setSearchTerm] = useState('');
-  const [users] = useState<User[]>([
-    {
-      id: '1',
-      name: 'Alice Johnson',
-      email: 'alice@example.com',
-      role: 'customer',
-      status: 'active',
-      joinedDate: '2025-05-10',
-    },
-    {
-      id: '2',
-      name: 'TechGear Pro',
-      email: 'contact@techgear.com',
-      role: 'vendor',
-      status: 'active',
-      joinedDate: '2025-08-15',
-    },
-    {
-      id: '3',
-      name: 'Admin User',
-      email: 'admin@markethub.com',
-      role: 'admin',
-      status: 'active',
-      joinedDate: '2025-01-01',
-    },
-  ]);
+  const [users, setUsers] = useState<BaseUser[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    fetchUsers();
+  }, []);
+
+  const fetchUsers = async () => {
+    try {
+      setLoading(true);
+      setError(null);
+      const data = await getUsers();
+      setUsers(data);
+    } catch (err: any) {
+      setError(err.message || 'Failed to fetch users');
+      toast.error('Failed to load users', {
+        description: err.message || 'Please try again later',
+      });
+    } finally {
+      setLoading(false);
+    }
+  };
 
   const filteredUsers = users.filter(
-    (user) =>
-      user.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      user.email.toLowerCase().includes(searchTerm.toLowerCase())
+    (user) => {
+      const fullName = `${user.firstName} ${user.lastName}`.toLowerCase();
+      const search = searchTerm.toLowerCase();
+      return fullName.includes(search) || user.email.toLowerCase().includes(search);
+    }
   );
 
   const roleColors = {
@@ -55,6 +48,27 @@ const AdminUserManager = () => {
     vendor: 'secondary',
     admin: 'destructive',
   } as const;
+
+  if (loading) {
+    return (
+      <AdminLayout title="User Management" description="Manage platform users">
+        <div className="flex items-center justify-center min-h-[400px]">
+          <Loader2 className="w-8 h-8 animate-spin text-primary" />
+        </div>
+      </AdminLayout>
+    );
+  }
+
+  if (error) {
+    return (
+      <AdminLayout title="User Management" description="Manage platform users">
+        <div className="flex flex-col items-center justify-center min-h-[400px] space-y-4">
+          <p className="text-destructive">{error}</p>
+          <Button onClick={fetchUsers}>Retry</Button>
+        </div>
+      </AdminLayout>
+    );
+  }
 
   return (
     <AdminLayout title="User Management" description="Manage platform users">
@@ -87,7 +101,7 @@ const AdminUserManager = () => {
               </CardHeader>
               <CardContent>
                 <div className="text-3xl font-bold text-success">
-                  {users.filter((u) => u.status === 'active').length}
+                  {users.filter((u) => u.isActive).length}
                 </div>
               </CardContent>
             </Card>
@@ -133,16 +147,16 @@ const AdminUserManager = () => {
                       </div>
                       <div className="flex-1">
                         <div className="flex items-center gap-2 mb-1">
-                          <h3 className="font-semibold">{user.name}</h3>
+                          <h3 className="font-semibold">{user.firstName} {user.lastName}</h3>
                           <Badge variant={roleColors[user.role]}>
                             {user.role}
                           </Badge>
                           <Badge
                             variant={
-                              user.status === 'active' ? 'default' : 'destructive'
+                              user.isActive ? 'default' : 'destructive'
                             }
                           >
-                            {user.status}
+                            {user.isActive ? 'active' : 'inactive'}
                           </Badge>
                         </div>
                         <div className="flex items-center gap-1 text-sm text-muted-foreground">
@@ -150,7 +164,7 @@ const AdminUserManager = () => {
                           {user.email}
                         </div>
                         <p className="text-sm text-muted-foreground mt-1">
-                          Joined {new Date(user.joinedDate).toLocaleDateString()}
+                          Joined {new Date(user.dateJoined).toLocaleDateString()}
                         </p>
                       </div>
                     </div>

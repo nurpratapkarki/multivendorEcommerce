@@ -1,18 +1,16 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { TopNav } from '@/components/common/TopNav';
 import { BottomNav } from '@/components/common/BottomNav';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Badge } from '@/components/ui/badge';
-import { Separator } from '@/components/ui/separator';
-import { 
-  Bell, 
-  Package, 
-  ShoppingBag, 
-  AlertCircle, 
-  CheckCircle, 
-  Info, 
+import {
+  Bell,
+  Package,
+  AlertCircle,
+  CheckCircle,
+  Info,
   Star,
   Trash2,
   Settings,
@@ -20,84 +18,87 @@ import {
 } from 'lucide-react';
 import { useResponsive } from '@/hooks/useResponsive';
 import { toast } from 'sonner';
+import {
+  getNotifications,
+  markNotificationRead,
+  markAllNotificationsRead
+} from '@/Api/ApiService';
+import { NotificationItem } from '@/types';
 
-interface Notification {
-  id: string;
-  type: 'order' | 'message' | 'promotion' | 'system';
-  title: string;
-  message: string;
-  timestamp: string;
-  read: boolean;
+interface NotificationWithIcon extends NotificationItem {
   icon: any;
   iconColor: string;
 }
 
 const Notifications = () => {
   const { isMobile } = useResponsive();
-  const [notifications, setNotifications] = useState<Notification[]>([
-    {
-      id: '1',
-      type: 'order',
-      title: 'Order Shipped',
-      message: 'Your order #ORD-001 has been shipped and is on its way!',
-      timestamp: '2 hours ago',
-      read: false,
-      icon: Package,
-      iconColor: 'text-primary'
-    },
-    {
-      id: '2',
-      type: 'order',
-      title: 'Order Delivered',
-      message: 'Your order #ORD-002 has been delivered successfully.',
-      timestamp: '1 day ago',
-      read: true,
-      icon: CheckCircle,
-      iconColor: 'text-success'
-    },
-    {
-      id: '3',
-      type: 'promotion',
-      title: 'Special Offer!',
-      message: 'Get 20% off on all electronics this weekend. Use code TECH20',
-      timestamp: '2 days ago',
-      read: false,
-      icon: Star,
-      iconColor: 'text-warning'
-    },
-    {
-      id: '4',
-      type: 'system',
-      title: 'Password Changed',
-      message: 'Your password was successfully changed. If this wasn\'t you, please contact support.',
-      timestamp: '3 days ago',
-      read: true,
-      icon: AlertCircle,
-      iconColor: 'text-destructive'
-    },
-    {
-      id: '5',
-      type: 'message',
-      title: 'New Review Request',
-      message: 'How was your recent purchase? Share your experience and help other shoppers!',
-      timestamp: '4 days ago',
-      read: true,
-      icon: Info,
-      iconColor: 'text-accent'
+  const [notifications, setNotifications] = useState<NotificationWithIcon[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  const getIconForType = (type: string) => {
+    switch (type) {
+      case 'order':
+        return { icon: Package, iconColor: 'text-primary' };
+      case 'shipping':
+        return { icon: CheckCircle, iconColor: 'text-success' };
+      case 'promotion':
+      case 'product':
+        return { icon: Star, iconColor: 'text-warning' };
+      case 'system':
+      case 'vendor_approval':
+        return { icon: AlertCircle, iconColor: 'text-destructive' };
+      case 'review':
+      case 'message':
+      default:
+        return { icon: Info, iconColor: 'text-accent' };
     }
-  ]);
+  };
+
+  useEffect(() => {
+    const fetchNotifications = async () => {
+      try {
+        setLoading(true);
+        const data = await getNotifications();
+        const notificationsWithIcons = data.map(n => ({
+          ...n,
+          ...getIconForType(n.type)
+        }));
+        setNotifications(notificationsWithIcons);
+      } catch (err) {
+        console.error('Error fetching notifications:', err);
+        setError('Failed to load notifications');
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchNotifications();
+  }, []);
 
   const unreadCount = notifications.filter(n => !n.read).length;
 
-  const markAsRead = (id: string) => {
-    setNotifications(notifications.map(n => 
-      n.id === id ? { ...n, read: true } : n
-    ));
+  const markAsRead = async (id: string) => {
+    try {
+      await markNotificationRead(id);
+      setNotifications(notifications.map(n =>
+        n.id === id ? { ...n, read: true } : n
+      ));
+    } catch (err) {
+      console.error('Error marking notification as read:', err);
+      toast.error('Failed to mark as read');
+    }
   };
 
-  const markAllAsRead = () => {
-    setNotifications(notifications.map(n => ({ ...n, read: true })));
-    toast.success('All notifications marked as read');
+  const markAllAsRead = async () => {
+    try {
+      await markAllNotificationsRead();
+      setNotifications(notifications.map(n => ({ ...n, read: true })));
+      toast.success('All notifications marked as read');
+    } catch (err) {
+      console.error('Error marking all as read:', err);
+      toast.error('Failed to mark all as read');
+    }
   };
 
   const deleteNotification = (id: string) => {
@@ -115,10 +116,27 @@ const Notifications = () => {
     return notifications.filter(n => n.type === type);
   };
 
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-background flex flex-col">
+        <TopNav />
+        <main className={`container mx-auto px-4 py-6 ${isMobile ? 'pb-20' : ''}`}>
+          <h1 className="text-3xl font-bold mb-6">Notifications</h1>
+          <div className="space-y-3">
+            {[...Array(5)].map((_, i) => (
+              <div key={i} className="h-24 bg-muted animate-pulse rounded-lg" />
+            ))}
+          </div>
+        </main>
+        {isMobile && <BottomNav />}
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-screen bg-background flex flex-col">
       <TopNav />
-      
+
       <main className={`container mx-auto px-4 py-6 ${isMobile ? 'pb-20' : ''}`}>
         <div className="max-w-4xl mx-auto">
           {/* Header */}
@@ -199,7 +217,7 @@ const Notifications = () => {
                   </Card>
                 ) : (
                   filterNotifications(tab === 'all' ? undefined : tab).map((notification) => (
-                    <Card 
+                    <Card
                       key={notification.id}
                       className={`${!notification.read ? 'border-primary/50 bg-primary/5' : ''} hover:shadow-md transition-shadow`}
                     >
@@ -208,7 +226,7 @@ const Notifications = () => {
                           <div className={`w-10 h-10 rounded-full bg-muted flex items-center justify-center flex-shrink-0 ${notification.iconColor}`}>
                             <notification.icon className="w-5 h-5" />
                           </div>
-                          
+
                           <div className="flex-1 min-w-0">
                             <div className="flex items-start justify-between gap-2 mb-1">
                               <h3 className="font-semibold flex items-center gap-2">
@@ -232,9 +250,9 @@ const Notifications = () => {
                                 {notification.timestamp}
                               </span>
                               {!notification.read && (
-                                <Button 
-                                  variant="ghost" 
-                                  size="sm" 
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
                                   onClick={() => markAsRead(notification.id)}
                                   className="h-7 text-xs"
                                 >

@@ -1,15 +1,34 @@
-import React from 'react';
+import { useState, useEffect } from 'react';
 import { useAuth } from '@/hooks/useAuth';
 import { useNavigate } from 'react-router-dom';
 import { TopNav } from '@/components/common/TopNav';
-import { BottomNav } from '@/components/common/BottomNav';
 import { Button } from '@/components/ui/button';
 import { User, Package, Heart, MapPin, Settings, LogOut, Store } from 'lucide-react';
 import Footer from '@/components/common/Footer/Footer';
+import { getCurrentUser } from '@/Api/ApiService';
+import { BaseUser } from '@/types';
 
 const Profile = () => {
-  const { user, logout } = useAuth();
+  const { user: authUser, logout, loading: authLoading } = useAuth();
   const navigate = useNavigate();
+  const [user, setUser] = useState<BaseUser | null>(authUser);
+
+  useEffect(() => {
+    const fetchUser = async () => {
+      try {
+        const data = await getCurrentUser();
+        setUser(data);
+      } catch (err) {
+        console.error('Error fetching user:', err);
+        setUser(authUser);
+      }
+    };
+
+    // Only fetch if auth is loaded and user exists
+    if (!authLoading && authUser) {
+      fetchUser();
+    }
+  }, [authUser, authLoading]);
 
   if (!user) {
     return null;
@@ -48,7 +67,7 @@ const Profile = () => {
               </div>
             ))}
           </div>
-          
+
           <div className="bg-card border border-border rounded-lg p-6">
             <h2 className="text-xl font-bold mb-4">Account Information</h2>
             <div className="space-y-3">
@@ -61,11 +80,11 @@ const Profile = () => {
                 <span>{user.email}</span>
               </div>
             </div>
-            <Button 
-              variant="outline" 
-              onClick={async () => { 
-                await logout(); 
-                navigate('/login'); 
+            <Button
+              variant="outline"
+              onClick={async () => {
+                await logout();
+                navigate('/login');
               }}
               className="mt-6"
             >
@@ -112,7 +131,7 @@ const Profile = () => {
               </div>
             ))}
           </div>
-          
+
           <div className="bg-card border border-border rounded-lg p-6">
             <h2 className="text-xl font-bold mb-4">Account Information</h2>
             <div className="space-y-3">
@@ -125,11 +144,11 @@ const Profile = () => {
                 <span>{user.email}</span>
               </div>
             </div>
-            <Button 
-              variant="outline" 
-              onClick={async () => { 
-                await logout(); 
-                navigate('/login'); 
+            <Button
+              variant="outline"
+              onClick={async () => {
+                await logout();
+                navigate('/login');
               }}
               className="mt-6"
             >
@@ -175,7 +194,7 @@ const Profile = () => {
             </div>
           ))}
         </div>
-        
+
         <div className="bg-card border border-border rounded-lg p-6">
           <h2 className="text-xl font-bold mb-4">Account Information</h2>
           <div className="space-y-3">
@@ -188,11 +207,11 @@ const Profile = () => {
               <span>{user.email}</span>
             </div>
           </div>
-          <Button 
-            variant="outline" 
-            onClick={async () => { 
-              await logout(); 
-              navigate('/login'); 
+          <Button
+            variant="outline"
+            onClick={async () => {
+              await logout();
+              navigate('/login');
             }}
             className="mt-6"
           >

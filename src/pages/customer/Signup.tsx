@@ -55,7 +55,7 @@ const Signup = () => {
   const handleSignup = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrors({});
-    
+
     // Validate
     const result = signupSchema.safeParse(formData);
     if (!result.success) {
@@ -70,18 +70,40 @@ const Signup = () => {
     }
 
     setIsLoading(true);
-    
-    // Simulate API call
-    setTimeout(() => {
-      setIsLoading(false);
-      setSignupSuccess(true);
-      toast.success('Account created successfully!', {
-        description: 'Welcome to MarketHub!',
+
+    try {
+      // Import signup function
+      const { signup } = await import('@/Api/ApiService');
+
+      const response = await signup({
+        email: formData.email,
+        password: formData.password,
+        firstName: formData.firstName,
+        lastName: formData.lastName,
+        role: 'customer', // Default role for customer signup
       });
-      setTimeout(() => {
-        navigate('/');
-      }, 2000);
-    }, 1500);
+
+      if (response.status === '200' && response.user) {
+        setSignupSuccess(true);
+        toast.success('Account created successfully!', {
+          description: 'Welcome to MarketHub!',
+        });
+        setTimeout(() => {
+          navigate('/');
+        }, 2000);
+      } else {
+        throw new Error(response.message || 'Signup failed');
+      }
+    } catch (error: any) {
+      toast.error('Signup failed', {
+        description: error.message || 'Please try again.',
+      });
+      setErrors({
+        email: error.message || 'An error occurred during signup',
+      });
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   if (signupSuccess) {
@@ -224,8 +246,8 @@ const Signup = () => {
 
             <div className="space-y-2">
               <div className="flex items-start space-x-2">
-                <Checkbox 
-                  id="terms" 
+                <Checkbox
+                  id="terms"
                   checked={formData.agreedToTerms}
                   onCheckedChange={(checked) => handleChange('agreedToTerms', checked as boolean)}
                   className={errors.agreedToTerms ? 'border-destructive' : ''}

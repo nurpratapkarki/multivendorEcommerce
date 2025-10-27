@@ -1,12 +1,13 @@
 import { Home, Search, ShoppingCart, User, LayoutGrid } from 'lucide-react';
 import { Link, useLocation } from 'react-router-dom';
 import { cn } from '@/lib/utils';
-import { useCart } from '@/hooks/useCart';
+import { useBackendCart } from '@/hooks/useBackendCart';
 import { useAuth } from '@/hooks/useAuth';
 
 export const BottomNav = () => {
   const location = useLocation();
-  const itemCount = useCart((state) => state.getItemCount());
+  const { getItemCount } = useBackendCart();
+  const itemCount = getItemCount();
   const { user } = useAuth();
 
   const navItems = [

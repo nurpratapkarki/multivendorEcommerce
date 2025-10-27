@@ -2,84 +2,181 @@ import { useState, useEffect } from 'react';
 import { TopNav } from '@/components/common/TopNav';
 import { BottomNav } from '@/components/common/BottomNav';
 import { useResponsive } from '@/hooks/useResponsive';
-import { useCart } from '@/hooks/useCart';
+import { useBackendCart } from '@/hooks/useBackendCart'; // Changed from useCart
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
-import { CreditCard, Truck, MapPin, CheckCircle, Wallet, Banknote, Smartphone } from 'lucide-react';
+import { CreditCard, Truck, MapPin, CheckCircle, Banknote, Smartphone } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import { useAuth } from '@/hooks/useAuth';
+import { createOrder, getAddresses, getShippingMethods } from '@/Api/ApiService';
+import { Address, ShippingMethod } from '@/types';
 
 const Checkout = () => {
   const { isMobile } = useResponsive();
   const navigate = useNavigate();
-  const { user, isAuthenticated } = useAuth();
-  const { items, getTotal, clearCart } = useCart();
+  const { user, isAuthenticated, loading: authLoading } = useAuth();
+  const { items, getTotal, clearCart, loading: cartLoading } = useBackendCart(); // Add loading
   const [step, setStep] = useState<'shipping' | 'payment' | 'review'>('shipping');
-  const [paymentMethod, setPaymentMethod] = useState('card');
+  const [paymentMethod, setPaymentMethod] = useState('cash_on_delivery');
+  const [addresses, setAddresses] = useState<Address[]>([]);
+  const [shippingMethods, setShippingMethods] = useState<ShippingMethod[]>([]);
+  const [selectedAddress, setSelectedAddress] = useState<string>('');
+  const [selectedShipping, setSelectedShipping] = useState<string>('');
+  const [loading, setLoading] = useState(false);
 
-  // Redirect to login if not authenticated
+  // Redirect to cart if cart is empty (only after auth and cart are loaded)
   useEffect(() => {
-    if (!isAuthenticated) {
-      toast.error('Please login to continue');
-      navigate('/login', { state: { from: '/checkout' } });
-    }
-  }, [isAuthenticated, navigate]);
-
-  // Redirect to cart if cart is empty
-  useEffect(() => {
-    if (items.length === 0) {
+    if (!authLoading && !cartLoading && items.length === 0) {
       toast.error('Your cart is empty');
-      navigate('/cart');
+      navigate('/checkout');
     }
-  }, [items.length, navigate]);
+  }, [items.length, navigate, authLoading, cartLoading]);
 
-  const total = getTotal();
-  const shipping = 0;
+  // Fetch addresses and shipping methods
+  useEffect(() => {
+    const fetchData = async () => {
+      try {
+        const [addressData, shippingData] = await Promise.all([
+          getAddresses(),
+          getShippingMethods()
+        ]);
+        setAddresses(addressData);
+        setShippingMethods(shippingData);
+
+        // Auto-select default address
+        const defaultAddr = addressData.find(a => a.is_default || a.isDefault);
+        if (defaultAddr) setSelectedAddress(defaultAddr.id);
+
+        // Auto-select first shipping method
+        if (shippingData.length > 0) setSelectedShipping(shippingData[0].id);
+      } catch (err) {
+        console.error('Error fetching checkout data:', err);
+      }
+    };
+
+    if (isAuthenticated) {
+      fetchData();
+    }
+  }, [isAuthenticated]);
+
+  const total = Number(getTotal());
+  const selectedShippingMethod = shippingMethods.find(s => s.id === selectedShipping);
+  const shipping = selectedShippingMethod ? parseFloat(selectedShippingMethod.cost.toString()) : 0;
   const tax = total * 0.1;
   const finalTotal = total + shipping + tax;
 
-  const handlePlaceOrder = () => {
-    toast.success('Order placed successfully!', {
-      description: 'Thank you for your purchase',
-    });
-    clearCart();
-    navigate('/orders');
+  const handlePlaceOrder = async () => {
+    if (!selectedAddress) {
+      toast.error('Please select a shipping address');
+      return;
+    }
+
+    // Find the selected address object
+    const addressObj = addresses.find(a => a.id === selectedAddress);
+    if (!addressObj) {
+      toast.error('Selected address not found');
+      return;
+    }
+
+    // Validate address has required fields
+    if (!addressObj.street || !addressObj.city || !addressObj.state || !addressObj.zip_code || !addressObj.country) {
+      toast.error('Selected address is incomplete. Please update your address.');
+      return;
+    }
+
+    try {
+      setLoading(true);
+
+      // Create order for each vendor (group items by vendor)
+      const vendorGroups = items.reduce((acc, item) => {
+        const vendorId = item.product.vendor_id || item.product.vendorId || 'default';
+        if (!acc[vendorId]) acc[vendorId] = [];
+        acc[vendorId].push(item);
+        return acc;
+      }, {} as Record<string, typeof items>);
+
+      // Prepare shipping address object for backend
+      const shippingAddressData = {
+        full_name: addressObj.full_name || addressObj.fullName || '',
+        phone: addressObj.phone || '',
+        street: addressObj.street || '',
+        street2: addressObj.street2 || '',
+        city: addressObj.city || '',
+        state: addressObj.state || '',
+        zip_code: addressObj.zip_code || addressObj.zipCode || '',
+        country: addressObj.country || '',
+      };
+
+      const orderPromises = Object.entries(vendorGroups).map(([vendorId, vendorItems]) => {
+        const vendorSubtotal = vendorItems.reduce((sum, item) => sum + (Number(item.product.price) * item.quantity), 0);
+        const vendorShipping = shipping / Object.keys(vendorGroups).length; // Split shipping evenly
+        const vendorTax = vendorSubtotal * 0.1; // 10% tax
+
+        return createOrder({
+          customer: user?.id || '',
+          vendor: vendorId,
+          items_data: vendorItems.map(item => ({
+            product: item.product.id,
+            quantity: item.quantity,
+            price: Number(item.product.price),
+            variants: item.selectedVariants || {}
+          })),
+          shipping_address: JSON.stringify(shippingAddressData),
+          payment_method: paymentMethod,
+          shipping: vendorShipping,
+          tax: vendorTax,
+          discount: 0
+        });
+      });
+
+      await Promise.all(orderPromises);
+
+      toast.success('Order placed successfully!', {
+        description: 'Thank you for your purchase',
+      });
+      clearCart();
+      navigate('/orders');
+    } catch (err: any) {
+      console.error('Error placing order:', err);
+      const errorMessage = err?.message || 'Failed to place order. Please try again.';
+      toast.error('Failed to place order', {
+        description: errorMessage
+      });
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
     <div className="min-h-screen bg-background">
       <TopNav />
-      
+
       <main className={`container mx-auto px-4 py-6 ${isMobile ? 'pb-20' : ''}`}>
         <h1 className="text-3xl font-bold mb-6">Checkout</h1>
 
         {/* Progress Steps */}
         <div className="flex items-center justify-center mb-8 gap-4">
           <div className={`flex items-center gap-2 ${step === 'shipping' ? 'text-primary' : 'text-muted-foreground'}`}>
-            <div className={`w-8 h-8 rounded-full flex items-center justify-center ${
-              step === 'shipping' ? 'bg-primary text-primary-foreground' : 'bg-muted'
-            }`}>
+            <div className={`w-8 h-8 rounded-full flex items-center justify-center ${step === 'shipping' ? 'bg-primary text-primary-foreground' : 'bg-muted'
+              }`}>
               1
             </div>
             <span className="hidden sm:inline">Shipping</span>
           </div>
           <div className="w-12 h-0.5 bg-border" />
           <div className={`flex items-center gap-2 ${step === 'payment' ? 'text-primary' : 'text-muted-foreground'}`}>
-            <div className={`w-8 h-8 rounded-full flex items-center justify-center ${
-              step === 'payment' ? 'bg-primary text-primary-foreground' : 'bg-muted'
-            }`}>
+            <div className={`w-8 h-8 rounded-full flex items-center justify-center ${step === 'payment' ? 'bg-primary text-primary-foreground' : 'bg-muted'
+              }`}>
               2
             </div>
             <span className="hidden sm:inline">Payment</span>
           </div>
           <div className="w-12 h-0.5 bg-border" />
           <div className={`flex items-center gap-2 ${step === 'review' ? 'text-primary' : 'text-muted-foreground'}`}>
-            <div className={`w-8 h-8 rounded-full flex items-center justify-center ${
-              step === 'review' ? 'bg-primary text-primary-foreground' : 'bg-muted'
-            }`}>
+            <div className={`w-8 h-8 rounded-full flex items-center justify-center ${step === 'review' ? 'bg-primary text-primary-foreground' : 'bg-muted'
+              }`}>
               3
             </div>
             <span className="hidden sm:inline">Review</span>
@@ -91,52 +188,74 @@ const Checkout = () => {
           <div className="lg:col-span-2">
             {step === 'shipping' && (
               <div className="bg-card border border-border rounded-lg p-6">
-                <div className="flex items-center gap-3 mb-6">
-                  <MapPin className="w-6 h-6 text-primary" />
-                  <h2 className="text-xl font-bold">Shipping Address</h2>
-                </div>
-
-                <div className="space-y-4">
-                  <div className="grid md:grid-cols-2 gap-4">
-                    <div>
-                      <Label htmlFor="firstName">First Name</Label>
-                      <Input id="firstName" placeholder="John" />
-                    </div>
-                    <div>
-                      <Label htmlFor="lastName">Last Name</Label>
-                      <Input id="lastName" placeholder="Doe" />
-                    </div>
+                <div className="flex items-center justify-between mb-6">
+                  <div className="flex items-center gap-3">
+                    <MapPin className="w-6 h-6 text-primary" />
+                    <h2 className="text-xl font-bold">Shipping Address</h2>
                   </div>
-
-                  <div>
-                    <Label htmlFor="address">Address</Label>
-                    <Input id="address" placeholder="123 Main St" />
-                  </div>
-
-                  <div className="grid md:grid-cols-3 gap-4">
-                    <div>
-                      <Label htmlFor="city">City</Label>
-                      <Input id="city" placeholder="New York" />
-                    </div>
-                    <div>
-                      <Label htmlFor="state">State</Label>
-                      <Input id="state" placeholder="NY" />
-                    </div>
-                    <div>
-                      <Label htmlFor="zip">ZIP Code</Label>
-                      <Input id="zip" placeholder="10001" />
-                    </div>
-                  </div>
-
-                  <div>
-                    <Label htmlFor="phone">Phone Number</Label>
-                    <Input id="phone" type="tel" placeholder="+1 234 567 8900" />
-                  </div>
-
-                  <Button variant="gradient" size="lg" className="w-full" onClick={() => setStep('payment')}>
-                    Continue to Payment
+                  <Button variant="outline" size="sm" onClick={() => navigate('/addresses')}>
+                    Add New
                   </Button>
                 </div>
+
+                {addresses.length === 0 ? (
+                  <div className="text-center py-8">
+                    <p className="text-muted-foreground mb-4">No saved addresses found</p>
+                    <Button variant="gradient" onClick={() => navigate('/addresses')}>
+                      Add Address
+                    </Button>
+                  </div>
+                ) : (
+                  <div className="space-y-4">
+                    <RadioGroup value={selectedAddress} onValueChange={setSelectedAddress}>
+                      {addresses.map((address) => (
+                        <div
+                          key={address.id}
+                          className={`flex items-start space-x-3 border rounded-lg p-4 transition-colors cursor-pointer ${selectedAddress === address.id ? 'border-primary bg-primary/5' : 'border-border'
+                            }`}
+                        >
+                          <RadioGroupItem value={address.id} id={address.id} className="mt-1" />
+                          <Label htmlFor={address.id} className="flex-1 cursor-pointer">
+                            <div className="flex items-center gap-2 mb-1">
+                              <span className="font-semibold">
+                                {address.full_name || address.fullName || 'No Name'}
+                              </span>
+                              {(address.is_default || address.isDefault) && (
+                                <span className="text-xs bg-primary/10 text-primary px-2 py-0.5 rounded">
+                                  Default
+                                </span>
+                              )}
+                              {address.label && (
+                                <span className="text-xs bg-muted text-muted-foreground px-2 py-0.5 rounded">
+                                  {address.label}
+                                </span>
+                              )}
+                            </div>
+                            <div className="text-sm text-muted-foreground">
+                              <p>{address.street}</p>
+                              {address.street2 && <p>{address.street2}</p>}
+                              <p>
+                                {address.city}, {address.state} {address.zip_code || address.zipCode}
+                              </p>
+                              <p>{address.country}</p>
+                              <p className="mt-1">Phone: {address.phone}</p>
+                            </div>
+                          </Label>
+                        </div>
+                      ))}
+                    </RadioGroup>
+
+                    <Button
+                      variant="gradient"
+                      size="lg"
+                      className="w-full"
+                      onClick={() => setStep('payment')}
+                      disabled={!selectedAddress}
+                    >
+                      Continue to Payment
+                    </Button>
+                  </div>
+                )}
               </div>
             )}
 
@@ -148,94 +267,41 @@ const Checkout = () => {
                 </div>
 
                 <RadioGroup value={paymentMethod} onValueChange={setPaymentMethod} className="space-y-3 mb-6">
-                  {/* Credit/Debit Card */}
-                  <div className={`flex items-center space-x-3 border rounded-lg p-4 transition-colors cursor-pointer ${
-                    paymentMethod === 'card' ? 'border-primary bg-primary/5' : 'border-border'
-                  }`}>
-                    <RadioGroupItem value="card" id="card" />
-                    <Label htmlFor="card" className="flex-1 cursor-pointer">
-                      <div className="font-semibold">Credit/Debit Card</div>
-                      <div className="text-xs text-muted-foreground">Visa, Mastercard, Amex</div>
-                    </Label>
-                    <CreditCard className="w-5 h-5 text-muted-foreground" />
-                  </div>
-
                   {/* Cash on Delivery */}
-                  <div className={`flex items-center space-x-3 border rounded-lg p-4 transition-colors cursor-pointer ${
-                    paymentMethod === 'cod' ? 'border-primary bg-primary/5' : 'border-border'
-                  }`}>
-                    <RadioGroupItem value="cod" id="cod" />
-                    <Label htmlFor="cod" className="flex-1 cursor-pointer">
+                  <div className={`flex items-center space-x-3 border rounded-lg p-4 transition-colors cursor-pointer ${paymentMethod === 'cash_on_delivery' ? 'border-primary bg-primary/5' : 'border-border'
+                    }`}>
+                    <RadioGroupItem value="cash_on_delivery" id="cash_on_delivery" />
+                    <Label htmlFor="cash_on_delivery" className="flex-1 cursor-pointer">
                       <div className="font-semibold">Cash on Delivery</div>
                       <div className="text-xs text-muted-foreground">Pay when you receive</div>
                     </Label>
                     <Banknote className="w-5 h-5 text-muted-foreground" />
                   </div>
 
-                  {/* UPI Payment */}
-                  <div className={`flex items-center space-x-3 border rounded-lg p-4 transition-colors cursor-pointer ${
-                    paymentMethod === 'upi' ? 'border-primary bg-primary/5' : 'border-border'
-                  }`}>
-                    <RadioGroupItem value="upi" id="upi" />
-                    <Label htmlFor="upi" className="flex-1 cursor-pointer">
+                  {/* Credit/Debit Card - Coming Soon */}
+                  <div className="flex items-center space-x-3 border rounded-lg p-4 opacity-50 cursor-not-allowed">
+                    <RadioGroupItem value="card" id="card" disabled />
+                    <Label htmlFor="card" className="flex-1">
+                      <div className="font-semibold">Credit/Debit Card</div>
+                      <div className="text-xs text-muted-foreground">Coming Soon</div>
+                    </Label>
+                    <CreditCard className="w-5 h-5 text-muted-foreground" />
+                  </div>
+
+                  {/* UPI Payment - Coming Soon */}
+                  <div className="flex items-center space-x-3 border rounded-lg p-4 opacity-50 cursor-not-allowed">
+                    <RadioGroupItem value="upi" id="upi" disabled />
+                    <Label htmlFor="upi" className="flex-1">
                       <div className="font-semibold">UPI Payment</div>
-                      <div className="text-xs text-muted-foreground">Google Pay, PhonePe, Paytm</div>
+                      <div className="text-xs text-muted-foreground">Coming Soon</div>
                     </Label>
                     <Smartphone className="w-5 h-5 text-muted-foreground" />
                   </div>
-
-                  {/* Net Banking */}
-                  <div className={`flex items-center space-x-3 border rounded-lg p-4 transition-colors cursor-pointer ${
-                    paymentMethod === 'netbanking' ? 'border-primary bg-primary/5' : 'border-border'
-                  }`}>
-                    <RadioGroupItem value="netbanking" id="netbanking" />
-                    <Label htmlFor="netbanking" className="flex-1 cursor-pointer">
-                      <div className="font-semibold">Net Banking</div>
-                      <div className="text-xs text-muted-foreground">All major banks</div>
-                    </Label>
-                    <Wallet className="w-5 h-5 text-muted-foreground" />
-                  </div>
-
-                  {/* Digital Wallet */}
-                  <div className={`flex items-center space-x-3 border rounded-lg p-4 transition-colors cursor-pointer ${
-                    paymentMethod === 'wallet' ? 'border-primary bg-primary/5' : 'border-border'
-                  }`}>
-                    <RadioGroupItem value="wallet" id="wallet" />
-                    <Label htmlFor="wallet" className="flex-1 cursor-pointer">
-                      <div className="font-semibold">Digital Wallet</div>
-                      <div className="text-xs text-muted-foreground">PayPal, Apple Pay, Google Pay</div>
-                    </Label>
-                    <Wallet className="w-5 h-5 text-muted-foreground" />
-                  </div>
                 </RadioGroup>
 
-                {/* Payment Method Specific Forms */}
-                {paymentMethod === 'card' && (
-                  <div className="space-y-4">
-                    <div>
-                      <Label htmlFor="cardNumber">Card Number</Label>
-                      <Input id="cardNumber" placeholder="1234 5678 9012 3456" maxLength={19} />
-                    </div>
-
-                    <div className="grid grid-cols-2 gap-4">
-                      <div>
-                        <Label htmlFor="expiry">Expiry Date</Label>
-                        <Input id="expiry" placeholder="MM/YY" maxLength={5} />
-                      </div>
-                      <div>
-                        <Label htmlFor="cvv">CVV</Label>
-                        <Input id="cvv" placeholder="123" maxLength={4} type="password" />
-                      </div>
-                    </div>
-                    <div>
-                      <Label htmlFor="cardName">Name on Card</Label>
-                      <Input id="cardName" placeholder="John Doe" />
-                    </div>
-                  </div>
-                )}
-
-                {paymentMethod === 'cod' && (
-                  <div className="bg-muted rounded-lg p-4">
+                {/* Payment Method Info */}
+                {paymentMethod === 'cash_on_delivery' && (
+                  <div className="bg-muted rounded-lg p-4 mb-6">
                     <div className="flex items-start gap-3">
                       <Banknote className="w-5 h-5 text-primary mt-0.5" />
                       <div className="space-y-2">
@@ -243,84 +309,12 @@ const Checkout = () => {
                         <p className="text-sm text-muted-foreground">
                           Pay with cash when your order is delivered to your doorstep. Please keep exact change if possible.
                         </p>
-                        <p className="text-sm text-warning">
-                          Additional ₹50 COD charges may apply
-                        </p>
                       </div>
                     </div>
                   </div>
                 )}
 
-                {paymentMethod === 'upi' && (
-                  <div className="space-y-4">
-                    <div>
-                      <Label htmlFor="upiId">UPI ID</Label>
-                      <Input id="upiId" placeholder="yourname@upi" />
-                    </div>
-                    <div className="bg-muted rounded-lg p-4 text-sm text-muted-foreground">
-                      <p>You will receive a payment request on your UPI app after placing the order.</p>
-                    </div>
-                  </div>
-                )}
-
-                {paymentMethod === 'netbanking' && (
-                  <div className="space-y-4">
-                    <div>
-                      <Label htmlFor="bank">Select Bank</Label>
-                      <select 
-                        id="bank" 
-                        className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
-                      >
-                        <option value="">Choose your bank</option>
-                        <option value="hdfc">HDFC Bank</option>
-                        <option value="icici">ICICI Bank</option>
-                        <option value="sbi">State Bank of India</option>
-                        <option value="axis">Axis Bank</option>
-                        <option value="kotak">Kotak Mahindra Bank</option>
-                        <option value="other">Other Banks</option>
-                      </select>
-                    </div>
-                    <div className="bg-muted rounded-lg p-4 text-sm text-muted-foreground">
-                      <p>You will be redirected to your bank's secure payment gateway.</p>
-                    </div>
-                  </div>
-                )}
-
-                {paymentMethod === 'wallet' && (
-                  <div className="space-y-4">
-                    <div>
-                      <Label>Select Wallet</Label>
-                      <div className="grid grid-cols-2 gap-3 mt-2">
-                        <Button variant="outline" className="h-auto py-4">
-                          <div className="text-center">
-                            <Wallet className="w-6 h-6 mx-auto mb-1" />
-                            <div className="text-xs">PayPal</div>
-                          </div>
-                        </Button>
-                        <Button variant="outline" className="h-auto py-4">
-                          <div className="text-center">
-                            <Smartphone className="w-6 h-6 mx-auto mb-1" />
-                            <div className="text-xs">Apple Pay</div>
-                          </div>
-                        </Button>
-                        <Button variant="outline" className="h-auto py-4">
-                          <div className="text-center">
-                            <Smartphone className="w-6 h-6 mx-auto mb-1" />
-                            <div className="text-xs">Google Pay</div>
-                          </div>
-                        </Button>
-                        <Button variant="outline" className="h-auto py-4">
-                          <div className="text-center">
-                            <Wallet className="w-6 h-6 mx-auto mb-1" />
-                            <div className="text-xs">Paytm</div>
-                          </div>
-                        </Button>
-                      </div>
-                    </div>
-                  </div>
-                )}
-
-                <div className="flex gap-3 mt-6">
+                <div className="flex gap-3">
                   <Button variant="outline" size="lg" onClick={() => setStep('shipping')}>
                     Back
                   </Button>
@@ -342,7 +336,7 @@ const Checkout = () => {
                   {items.map((item) => (
                     <div key={item.product.id} className="flex gap-4 p-4 bg-muted rounded-lg">
                       <img
-                        src={item.product.image}
+                        src={item.product.image || '/placeholder-product.jpg'}
                         alt={item.product.name}
                         className="w-16 h-16 rounded-lg object-cover"
                       />
@@ -350,7 +344,7 @@ const Checkout = () => {
                         <p className="font-semibold">{item.product.name}</p>
                         <p className="text-sm text-muted-foreground">Qty: {item.quantity}</p>
                       </div>
-                      <p className="font-bold">${(item.product.price * item.quantity).toFixed(2)}</p>
+                      <p className="font-bold">${(Number(item.product.price) * item.quantity).toFixed(2)}</p>
                     </div>
                   ))}
                 </div>

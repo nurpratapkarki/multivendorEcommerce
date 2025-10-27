@@ -1,24 +1,10 @@
 import { useState } from 'react';
 import { Label } from '@/components/ui/label';
 import { Check } from 'lucide-react';
-
-interface Variant {
-  id: string;
-  name: string;
-  options: VariantOption[];
-}
-
-interface VariantOption {
-  value: string;
-  label: string;
-  available: boolean;
-  priceModifier?: number;
-}
-
-
+import { ProductVariant } from '@/types';
 
 interface ProductVariantsProps {
-  variants: Variant[];
+  variants: ProductVariant[];
   onVariantChange: (variantId: string, value: string) => void;
 }
 
@@ -37,7 +23,7 @@ export const ProductVariants = ({ variants, onVariantChange }: ProductVariantsPr
           <Label className="text-base font-semibold">
             {variant.name}: {selectedVariants[variant.id] || 'Select'}
           </Label>
-          
+
           {variant.name === 'Color' ? (
             <div className="flex flex-wrap gap-3">
               {variant.options.map((option) => (
@@ -45,11 +31,10 @@ export const ProductVariants = ({ variants, onVariantChange }: ProductVariantsPr
                   key={option.value}
                   onClick={() => option.available && handleSelect(variant.id, option.value)}
                   disabled={!option.available}
-                  className={`relative w-12 h-12 rounded-full border-2 transition-all ${
-                    selectedVariants[variant.id] === option.value
+                  className={`relative w-12 h-12 rounded-full border-2 transition-all ${selectedVariants[variant.id] === option.value
                       ? 'border-primary shadow-lg scale-110'
                       : 'border-muted hover:border-primary/50'
-                  } ${!option.available ? 'opacity-30 cursor-not-allowed' : 'cursor-pointer'}`}
+                    } ${!option.available ? 'opacity-30 cursor-not-allowed' : 'cursor-pointer'}`}
                   style={{ backgroundColor: option.value.toLowerCase() }}
                   title={option.label}
                 >
@@ -73,11 +58,10 @@ export const ProductVariants = ({ variants, onVariantChange }: ProductVariantsPr
                   key={option.value}
                   onClick={() => option.available && handleSelect(variant.id, option.value)}
                   disabled={!option.available}
-                  className={`px-4 py-2 rounded-lg border-2 font-medium transition-all ${
-                    selectedVariants[variant.id] === option.value
+                  className={`px-4 py-2 rounded-lg border-2 font-medium transition-all ${selectedVariants[variant.id] === option.value
                       ? 'border-primary bg-primary text-primary-foreground'
                       : 'border-muted hover:border-primary/50'
-                  } ${!option.available ? 'opacity-30 cursor-not-allowed line-through' : 'cursor-pointer'}`}
+                    } ${!option.available ? 'opacity-30 cursor-not-allowed line-through' : 'cursor-pointer'}`}
                 >
                   {option.label}
                   {option.priceModifier && option.priceModifier !== 0 && (

@@ -1,3 +1,4 @@
+import { useState, useEffect } from 'react';
 import { TopNav } from '@/components/common/TopNav';
 import { BottomNav } from '@/components/common/BottomNav';
 import { useResponsive } from '@/hooks/useResponsive';
@@ -5,9 +6,11 @@ import { ProductCard } from '@/components/product/ProductCard';
 import { Heart, Share2, ShoppingCart, Trash2, AlertCircle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { toast } from 'sonner';
-import { useCart } from '@/hooks/useCart';
+import { useBackendCart } from '@/hooks/useBackendCart';
+import { useAuth } from '@/hooks/useAuth';
 import { useWishlist } from '@/hooks/useWishlist';
-import { useState } from 'react';
+import { getWishlist, removeFromWishlist as apiRemoveFromWishlist } from '@/Api/ApiService';
+import { Product } from '@/types';
 import {
   Select,
   SelectContent,
@@ -29,19 +32,59 @@ import {
 
 const Wishlist = () => {
   const { isMobile } = useResponsive();
-  const { addItem } = useCart();
-  const { items: wishlistProducts, removeItem, clearWishlist } = useWishlist();
+  const { isAuthenticated } = useAuth();
+  const { addItem } = useBackendCart();
+  const { items: localWishlistProducts, removeItem, clearWishlist } = useWishlist();
   const [sortBy, setSortBy] = useState('date-added');
+  const [wishlistProducts, setWishlistProducts] = useState<Product[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
-  const handleRemoveFromWishlist = (productId: string) => {
-    removeItem(productId);
-    toast.success('Removed from wishlist');
+  useEffect(() => {
+    const fetchWishlist = async () => {
+      try {
+        setLoading(true);
+        const data = await getWishlist();
+        setWishlistProducts(data);
+      } catch (err) {
+        console.error('Error fetching wishlist:', err);
+        setError('Failed to load wishlist');
+        // Fallback to local wishlist
+        setWishlistProducts(localWishlistProducts);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchWishlist();
+  }, [localWishlistProducts]);
+
+  const handleRemoveFromWishlist = async (productId: string) => {
+    try {
+      await apiRemoveFromWishlist(productId);
+      removeItem(productId);
+      setWishlistProducts(prev => prev.filter(p => p.id !== productId));
+      toast.success('Removed from wishlist');
+    } catch (err) {
+      console.error('Error removing from wishlist:', err);
+      toast.error('Failed to remove from wishlist');
+    }
   };
 
-  const handleMoveToCart = (product: any) => {
-    addItem(product);
-    removeItem(product.id);
-    toast.success('Moved to cart!');
+  const handleMoveToCart = async (product: Product) => {
+    if (!isAuthenticated) {
+      toast.error('Please log in to add items to cart');
+      return;
+    }
+
+    try {
+      await addItem(product, 1);
+      handleRemoveFromWishlist(product.id);
+      toast.success('Moved to cart!');
+    } catch (error) {
+      console.error('Error moving to cart:', error);
+      toast.error('Failed to move to cart');
+    }
   };
 
   const handleShareWishlist = () => {
@@ -52,6 +95,7 @@ const Wishlist = () => {
 
   const handleClearWishlist = () => {
     clearWishlist();
+    setWishlistProducts([]);
     toast.success('Wishlist cleared');
   };
 
@@ -68,10 +112,27 @@ const Wishlist = () => {
     }
   });
 
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-background flex flex-col">
+        <TopNav />
+        <main className={`container mx-auto px-4 py-6 ${isMobile ? 'pb-20' : ''}`}>
+          <h1 className="text-3xl font-bold mb-6">My Wishlist</h1>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+            {[...Array(4)].map((_, i) => (
+              <div key={i} className="h-80 bg-muted animate-pulse rounded-lg" />
+            ))}
+          </div>
+        </main>
+        {isMobile && <BottomNav />}
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-screen bg-background flex flex-col">
       <TopNav />
-      
+
       <main className={`container mx-auto px-4 py-6 ${isMobile ? 'pb-20' : ''}`}>
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6">
           <div className="flex items-center gap-3">
@@ -81,7 +142,7 @@ const Wishlist = () => {
               <p className="text-muted-foreground">{wishlistProducts.length} items</p>
             </div>
           </div>
-          
+
           <div className="flex gap-2">
             <Button variant="outline" onClick={handleShareWishlist}>
               <Share2 className="w-4 h-4 mr-2" />

@@ -2,16 +2,49 @@ import { Link } from 'react-router-dom';
 import { TopNav } from '@/components/common/TopNav';
 import { BottomNav } from '@/components/common/BottomNav';
 import { useResponsive } from '@/hooks/useResponsive';
-import { useCart } from '@/hooks/useCart';
+import { useBackendCart } from '@/hooks/useBackendCart';
 import { Button } from '@/components/ui/button';
 import { Trash2, Plus, Minus, ShoppingBag } from 'lucide-react';
+import { toast } from 'sonner';
 
 const Cart = () => {
   const { isMobile } = useResponsive();
-  const { items, updateQuantity, removeItem, getTotal, getItemCount } = useCart();
+  const { items, updateQuantity, removeItem, getTotal, getItemCount, loading } = useBackendCart();
 
   const itemCount = getItemCount();
-  const total = getTotal();
+  const total = Number(getTotal()) || 0; // Convert to number and provide fallback
+
+  const handleUpdateQuantity = async (itemId: string, newQuantity: number) => {
+    try {
+      await updateQuantity(itemId, newQuantity);
+    } catch (err) {
+      toast.error('Failed to update quantity');
+    }
+  };
+
+  const handleRemoveItem = async (itemId: string) => {
+    try {
+      await removeItem(itemId);
+      toast.success('Item removed from cart');
+    } catch (err) {
+      toast.error('Failed to remove item');
+    }
+  };
+
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-background">
+        <TopNav />
+        <main className={`container mx-auto px-4 py-12 ${isMobile ? 'pb-20' : ''}`}>
+          <div className="flex flex-col items-center justify-center text-center py-20">
+            <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary mb-4"></div>
+            <p className="text-muted-foreground">Loading cart...</p>
+          </div>
+        </main>
+        {isMobile && <BottomNav />}
+      </div>
+    );
+  }
 
   if (items.length === 0) {
     return (
@@ -37,7 +70,7 @@ const Cart = () => {
   return (
     <div className="min-h-screen bg-background">
       <TopNav />
-      
+
       <main className={`container mx-auto px-4 py-6 ${isMobile ? 'pb-20' : ''}`}>
         <h1 className="text-3xl font-bold mb-6">Shopping Cart ({itemCount} items)</h1>
 
@@ -46,7 +79,7 @@ const Cart = () => {
           <div className="lg:col-span-2 space-y-4">
             {items.map((item) => (
               <div
-                key={item.product.id}
+                key={item.id}
                 className="flex gap-4 bg-card border border-border rounded-lg p-4"
               >
                 {/* Product Image */}
@@ -65,8 +98,10 @@ const Cart = () => {
                       {item.product.name}
                     </h3>
                   </Link>
-                  <p className="text-sm text-muted-foreground mb-2">{item.product.vendor.name}</p>
-                  <p className="text-lg font-bold">${item.product.price.toFixed(2)}</p>
+                  <p className="text-sm text-muted-foreground mb-2">
+                    {item.product.vendor_name || item.product.vendor?.name || 'Unknown Vendor'}
+                  </p>
+                  <p className="text-lg font-bold">${Number(item.product.price).toFixed(2)}</p>
                 </div>
 
                 {/* Quantity Controls */}
@@ -74,7 +109,7 @@ const Cart = () => {
                   <Button
                     variant="ghost"
                     size="icon"
-                    onClick={() => removeItem(item.product.id)}
+                    onClick={() => handleRemoveItem(item.id)}
                     className="text-destructive hover:text-destructive"
                   >
                     <Trash2 className="w-4 h-4" />
@@ -85,7 +120,7 @@ const Cart = () => {
                       variant="outline"
                       size="icon"
                       className="h-8 w-8"
-                      onClick={() => updateQuantity(item.product.id, item.quantity - 1)}
+                      onClick={() => handleUpdateQuantity(item.id, item.quantity - 1)}
                     >
                       <Minus className="w-3 h-3" />
                     </Button>
@@ -94,7 +129,7 @@ const Cart = () => {
                       variant="outline"
                       size="icon"
                       className="h-8 w-8"
-                      onClick={() => updateQuantity(item.product.id, item.quantity + 1)}
+                      onClick={() => handleUpdateQuantity(item.id, item.quantity + 1)}
                     >
                       <Plus className="w-3 h-3" />
                     </Button>
@@ -108,7 +143,7 @@ const Cart = () => {
           <div className="lg:col-span-1">
             <div className="bg-card border border-border rounded-lg p-6 sticky top-20">
               <h2 className="text-xl font-bold mb-4">Order Summary</h2>
-              
+
               <div className="space-y-3 mb-6">
                 <div className="flex justify-between text-muted-foreground">
                   <span>Subtotal ({itemCount} items)</span>
@@ -131,7 +166,7 @@ const Cart = () => {
                   Proceed to Checkout
                 </Button>
               </Link>
-              
+
               <Link to="/products">
                 <Button variant="outline" className="w-full">
                   Continue Shopping

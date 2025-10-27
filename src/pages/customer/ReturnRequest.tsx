@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { TopNav } from '@/components/common/TopNav';
 import { BottomNav } from '@/components/common/BottomNav';
@@ -13,6 +13,8 @@ import { ArrowLeft, Upload, X, CheckCircle, Package } from 'lucide-react';
 import { useResponsive } from '@/hooks/useResponsive';
 import { toast } from 'sonner';
 import { z } from 'zod';
+import { getOrder, createReturnRequest } from '@/Api/ApiService';
+import { Order } from '@/types';
 
 const returnSchema = z.object({
   reason: z.string().min(1, { message: "Please select a reason" }),
@@ -35,16 +37,28 @@ const ReturnRequest = () => {
   });
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [order, setOrder] = useState<Order | null>(null);
+  const [loading, setLoading] = useState(true);
 
-  const orderDetails = {
-    id: 'ORD-001',
-    date: '2025-01-10',
-    total: 349.98,
-    items: [
-      { id: '1', name: 'Wireless Headphones', price: 199.99, quantity: 1, image: '/placeholder.svg' },
-      { id: '2', name: 'Modern Watch', price: 149.99, quantity: 1, image: '/placeholder.svg' }
-    ]
-  };
+  useEffect(() => {
+    const fetchOrder = async () => {
+      if (!orderId) return;
+
+      try {
+        setLoading(true);
+        const data = await getOrder(orderId);
+        setOrder(data);
+      } catch (err) {
+        console.error('Error fetching order:', err);
+        toast.error('Failed to load order details');
+        navigate('/orders');
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchOrder();
+  }, [orderId, navigate]);
 
   const handleImageUpload = () => {
     if (images.length >= 5) {
@@ -61,15 +75,24 @@ const ReturnRequest = () => {
   };
 
   const handleSubmit = async () => {
+    if (!orderId) return;
+
     setErrors({});
     setIsSubmitting(true);
 
     try {
       const validatedData = returnSchema.parse(formData);
-      
-      // Simulate API call
-      await new Promise(resolve => setTimeout(resolve, 1500));
-      
+
+      await createReturnRequest({
+        order: orderId,
+        reason: validatedData.description,
+        items: order?.items.map(item => ({
+          product: item.product,
+          quantity: item.quantity
+        })) || [],
+        images
+      });
+
       toast.success('Return request submitted successfully!');
       setStep(3);
     } catch (error) {
@@ -101,7 +124,7 @@ const ReturnRequest = () => {
               <h2 className="text-3xl font-bold mb-3">Return Request Submitted!</h2>
               <p className="text-muted-foreground mb-2">Your return request has been submitted successfully.</p>
               <p className="text-muted-foreground mb-6">Return Request ID: <strong>RET-{Date.now()}</strong></p>
-              
+
               <div className="bg-muted p-4 rounded-lg mb-6 text-left">
                 <h3 className="font-semibold mb-2">What happens next?</h3>
                 <ul className="space-y-2 text-sm text-muted-foreground">
@@ -132,7 +155,7 @@ const ReturnRequest = () => {
   return (
     <div className="min-h-screen bg-background flex flex-col">
       <TopNav />
-      
+
       <main className={`container mx-auto px-4 py-6 ${isMobile ? 'pb-20' : ''}`}>
         <Button
           variant="ghost"
@@ -329,15 +352,15 @@ const ReturnRequest = () => {
                 <CardContent className="space-y-4">
                   <div>
                     <p className="text-sm text-muted-foreground">Order Number</p>
-                    <p className="font-semibold">{orderDetails.id}</p>
+                    <p className="font-semibold">{order?.order_number}</p>
                   </div>
                   <div>
                     <p className="text-sm text-muted-foreground">Order Date</p>
-                    <p className="font-semibold">{orderDetails.date}</p>
+                    <p className="font-semibold">{order?.created_at ? new Date(order.created_at).toLocaleDateString() : 'N/A'}</p>
                   </div>
                   <div>
                     <p className="text-sm text-muted-foreground">Order Total</p>
-                    <p className="font-semibold">${orderDetails.total.toFixed(2)}</p>
+                    <p className="font-semibold">${order?.total.toFixed(2)}</p>
                   </div>
                 </CardContent>
               </Card>
@@ -350,11 +373,11 @@ const ReturnRequest = () => {
                   </CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-4">
-                  {orderDetails.items.map((item) => (
+                  {order?.items.map((item) => (
                     <div key={item.id} className="flex gap-3">
-                      <img src={item.image} alt={item.name} className="w-16 h-16 rounded object-cover" />
+                      <img src={item.product_image} alt={item.product_name} className="w-16 h-16 rounded object-cover" />
                       <div className="flex-1">
-                        <p className="font-semibold text-sm">{item.name}</p>
+                        <p className="font-semibold text-sm">{item.product_name}</p>
                         <p className="text-sm text-muted-foreground">Qty: {item.quantity}</p>
                         <p className="text-sm font-semibold">${item.price.toFixed(2)}</p>
                       </div>

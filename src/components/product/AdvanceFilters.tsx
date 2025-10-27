@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -14,6 +14,8 @@ import {
   SheetFooter,
 } from '@/components/ui/sheet';
 import { Badge } from '@/components/ui/badge';
+import { getCategories } from '@/Api/ApiService';
+import type { Category } from '@/types';
 
 interface AdvancedFiltersProps {
   onApplyFilters: (filters: any) => void;
@@ -24,13 +26,23 @@ export const AdvancedFilters = ({ onApplyFilters, trigger }: AdvancedFiltersProp
   const [isOpen, setIsOpen] = useState(false);
   const [priceRange, setPriceRange] = useState([0, 1000]);
   const [selectedCategories, setSelectedCategories] = useState<string[]>([]);
-  const [selectedBrands, setSelectedBrands] = useState<string[]>([]);
   const [minRating, setMinRating] = useState(0);
   const [inStockOnly, setInStockOnly] = useState(false);
   const [onSaleOnly, setOnSaleOnly] = useState(false);
+  const [categories, setCategories] = useState<Category[]>([]);
 
-  const categories = ['Electronics', 'Fashion', 'Home & Living', 'Sports', 'Beauty'];
-  const brands = ['Brand A', 'Brand B', 'Brand C', 'Brand D', 'Brand E'];
+  // Fetch categories from backend
+  useEffect(() => {
+    const fetchCategories = async () => {
+      try {
+        const data = await getCategories();
+        setCategories(data);
+      } catch (error) {
+        console.error('Error fetching categories:', error);
+      }
+    };
+    fetchCategories();
+  }, []);
 
   const handleCategoryToggle = (category: string) => {
     setSelectedCategories(prev =>
@@ -40,19 +52,10 @@ export const AdvancedFilters = ({ onApplyFilters, trigger }: AdvancedFiltersProp
     );
   };
 
-  const handleBrandToggle = (brand: string) => {
-    setSelectedBrands(prev =>
-      prev.includes(brand)
-        ? prev.filter(b => b !== brand)
-        : [...prev, brand]
-    );
-  };
-
   const handleApply = () => {
     onApplyFilters({
       priceRange,
       categories: selectedCategories,
-      brands: selectedBrands,
       minRating,
       inStockOnly,
       onSaleOnly,
@@ -63,15 +66,13 @@ export const AdvancedFilters = ({ onApplyFilters, trigger }: AdvancedFiltersProp
   const handleReset = () => {
     setPriceRange([0, 1000]);
     setSelectedCategories([]);
-    setSelectedBrands([]);
     setMinRating(0);
     setInStockOnly(false);
     setOnSaleOnly(false);
   };
 
-  const activeFiltersCount = 
+  const activeFiltersCount =
     selectedCategories.length +
-    selectedBrands.length +
     (minRating > 0 ? 1 : 0) +
     (inStockOnly ? 1 : 0) +
     (onSaleOnly ? 1 : 0);
@@ -118,46 +119,26 @@ export const AdvancedFilters = ({ onApplyFilters, trigger }: AdvancedFiltersProp
           {/* Categories */}
           <div className="space-y-3">
             <Label className="text-base font-semibold">Categories</Label>
-            <div className="space-y-2">
-              {categories.map((category) => (
-                <div key={category} className="flex items-center space-x-2">
-                  <Checkbox
-                    id={`category-${category}`}
-                    checked={selectedCategories.includes(category)}
-                    onCheckedChange={() => handleCategoryToggle(category)}
-                  />
-                  <label
-                    htmlFor={`category-${category}`}
-                    className="text-sm cursor-pointer flex-1"
-                  >
-                    {category}
-                  </label>
-                </div>
-              ))}
-            </div>
-          </div>
-
-          <Separator />
-
-          {/* Brands */}
-          <div className="space-y-3">
-            <Label className="text-base font-semibold">Brands</Label>
-            <div className="space-y-2">
-              {brands.map((brand) => (
-                <div key={brand} className="flex items-center space-x-2">
-                  <Checkbox
-                    id={`brand-${brand}`}
-                    checked={selectedBrands.includes(brand)}
-                    onCheckedChange={() => handleBrandToggle(brand)}
-                  />
-                  <label
-                    htmlFor={`brand-${brand}`}
-                    className="text-sm cursor-pointer flex-1"
-                  >
-                    {brand}
-                  </label>
-                </div>
-              ))}
+            <div className="space-y-2 max-h-60 overflow-y-auto">
+              {categories.length === 0 ? (
+                <p className="text-sm text-muted-foreground">Loading categories...</p>
+              ) : (
+                categories.map((category) => (
+                  <div key={category.id} className="flex items-center space-x-2">
+                    <Checkbox
+                      id={`category-${category.id}`}
+                      checked={selectedCategories.includes(category.slug)}
+                      onCheckedChange={() => handleCategoryToggle(category.slug)}
+                    />
+                    <label
+                      htmlFor={`category-${category.id}`}
+                      className="text-sm cursor-pointer flex-1"
+                    >
+                      {category.name}
+                    </label>
+                  </div>
+                ))
+              )}
             </div>
           </div>
 
@@ -171,17 +152,15 @@ export const AdvancedFilters = ({ onApplyFilters, trigger }: AdvancedFiltersProp
                 <button
                   key={rating}
                   onClick={() => setMinRating(rating === minRating ? 0 : rating)}
-                  className={`w-full flex items-center gap-2 p-2 rounded-lg transition-colors ${
-                    minRating === rating ? 'bg-primary/10' : 'hover:bg-muted'
-                  }`}
+                  className={`w-full flex items-center gap-2 p-2 rounded-lg transition-colors ${minRating === rating ? 'bg-primary/10' : 'hover:bg-muted'
+                    }`}
                 >
                   <div className="flex">
                     {[...Array(5)].map((_, i) => (
                       <Star
                         key={i}
-                        className={`w-4 h-4 ${
-                          i < rating ? 'fill-warning text-warning' : 'text-muted-foreground'
-                        }`}
+                        className={`w-4 h-4 ${i < rating ? 'fill-warning text-warning' : 'text-muted-foreground'
+                          }`}
                       />
                     ))}
                   </div>

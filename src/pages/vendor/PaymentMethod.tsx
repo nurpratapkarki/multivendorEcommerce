@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { TopNav } from '@/components/common/TopNav';
 import { BottomNav } from '@/components/common/BottomNav';
 import { Button } from '@/components/ui/button';
@@ -7,13 +7,14 @@ import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { 
-  CreditCard, 
-  Plus, 
-  Trash2, 
-  Star, 
+import {
+  CreditCard,
+  Plus,
+  Trash2,
+  Star,
   Shield,
-  ArrowLeft
+  ArrowLeft,
+  Loader2
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useNavigate } from 'react-router-dom';
@@ -29,41 +30,20 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from '@/components/ui/alert-dialog';
-
-interface PaymentMethod {
-  id: string;
-  type: 'visa' | 'mastercard' | 'amex' | 'discover';
-  last4: string;
-  expiryMonth: string;
-  expiryYear: string;
-  holderName: string;
-  isDefault: boolean;
-}
+import {
+  getPaymentMethods,
+  createPaymentMethod,
+  deletePaymentMethod,
+  setDefaultPaymentMethod
+} from '@/Api/ApiService';
+import type { PaymentMethod } from '@/types';
 
 const PaymentMethods = () => {
   const navigate = useNavigate();
   const { isMobile } = useResponsive();
   const [isOpen, setIsOpen] = useState(false);
-  const [paymentMethods, setPaymentMethods] = useState<PaymentMethod[]>([
-    {
-      id: '1',
-      type: 'visa',
-      last4: '4242',
-      expiryMonth: '12',
-      expiryYear: '2025',
-      holderName: 'John Doe',
-      isDefault: true,
-    },
-    {
-      id: '2',
-      type: 'mastercard',
-      last4: '5555',
-      expiryMonth: '06',
-      expiryYear: '2026',
-      holderName: 'John Doe',
-      isDefault: false,
-    },
-  ]);
+  const [loading, setLoading] = useState(true);
+  const [paymentMethods, setPaymentMethods] = useState<PaymentMethod[]>([]);
 
   const [newCard, setNewCard] = useState({
     cardNumber: '',
@@ -72,6 +52,23 @@ const PaymentMethods = () => {
     expiryYear: '',
     cvv: '',
   });
+
+  useEffect(() => {
+    fetchPaymentMethods();
+  }, []);
+
+  const fetchPaymentMethods = async () => {
+    try {
+      setLoading(true);
+      const methods = await getPaymentMethods();
+      setPaymentMethods(methods);
+    } catch (error) {
+      console.error('Error fetching payment methods:', error);
+      toast.error('Failed to load payment methods');
+    } finally {
+      setLoading(false);
+    }
+  };
 
   const getCardIcon = (type: string) => {
     const icons = {
@@ -83,48 +80,58 @@ const PaymentMethods = () => {
     return icons[type as keyof typeof icons] || '💳';
   };
 
-  const handleAddCard = () => {
+  const handleAddCard = async () => {
     if (!newCard.cardNumber || !newCard.holderName || !newCard.expiryMonth || !newCard.expiryYear || !newCard.cvv) {
       toast.error('Please fill in all fields');
       return;
     }
 
-    const cardType = newCard.cardNumber.startsWith('4') ? 'visa' : 'mastercard';
-    const newPaymentMethod: PaymentMethod = {
-      id: Date.now().toString(),
-      type: cardType,
-      last4: newCard.cardNumber.slice(-4),
-      expiryMonth: newCard.expiryMonth,
-      expiryYear: newCard.expiryYear,
-      holderName: newCard.holderName,
-      isDefault: paymentMethods.length === 0,
-    };
+    try {
+      const cardBrand = newCard.cardNumber.startsWith('4') ? 'visa' : 'mastercard';
+      await createPaymentMethod({
+        type: 'card',
+        card_brand: cardBrand,
+        card_last4: newCard.cardNumber.slice(-4),
+        card_expiry: `${newCard.expiryMonth}/${newCard.expiryYear}`,
+        is_default: paymentMethods.length === 0,
+      } as any);
 
-    setPaymentMethods([...paymentMethods, newPaymentMethod]);
-    setIsOpen(false);
-    setNewCard({
-      cardNumber: '',
-      holderName: '',
-      expiryMonth: '',
-      expiryYear: '',
-      cvv: '',
-    });
-    toast.success('Payment method added successfully!');
+      setIsOpen(false);
+      setNewCard({
+        cardNumber: '',
+        holderName: '',
+        expiryMonth: '',
+        expiryYear: '',
+        cvv: '',
+      });
+      toast.success('Payment method added successfully!');
+      fetchPaymentMethods();
+    } catch (error) {
+      console.error('Error adding payment method:', error);
+      toast.error('Failed to add payment method');
+    }
   };
 
-  const handleDelete = (id: string) => {
-    setPaymentMethods(paymentMethods.filter(method => method.id !== id));
-    toast.success('Payment method removed');
+  const handleDelete = async (id: string) => {
+    try {
+      await deletePaymentMethod(id);
+      toast.success('Payment method removed');
+      fetchPaymentMethods();
+    } catch (error) {
+      console.error('Error deleting payment method:', error);
+      toast.error('Failed to remove payment method');
+    }
   };
 
-  const handleSetDefault = (id: string) => {
-    setPaymentMethods(
-      paymentMethods.map(method => ({
-        ...method,
-        isDefault: method.id === id,
-      }))
-    );
-    toast.success('Default payment method updated');
+  const handleSetDefault = async (id: string) => {
+    try {
+      await setDefaultPaymentMethod(id);
+      toast.success('Default payment method updated');
+      fetchPaymentMethods();
+    } catch (error) {
+      console.error('Error setting default payment method:', error);
+      toast.error('Failed to update default payment method');
+    }
   };
 
   const formatCardNumber = (value: string) => {
@@ -143,6 +150,20 @@ const PaymentMethods = () => {
       return value;
     }
   };
+
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-background flex flex-col">
+        <TopNav />
+        <div className={`container mx-auto px-4 py-6 ${isMobile ? 'pb-20' : ''}`}>
+          <div className="flex items-center justify-center min-h-[400px]">
+            <Loader2 className="w-8 h-8 animate-spin text-primary" />
+          </div>
+        </div>
+        {isMobile && <BottomNav />}
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-background flex flex-col">
@@ -285,9 +306,9 @@ const PaymentMethods = () => {
           </Card>
         ) : (
           <div className="grid gap-4 md:grid-cols-2">
-            {paymentMethods.map((method) => (
+            {paymentMethods.map((method: any) => (
               <Card key={method.id} className="relative">
-                {method.isDefault && (
+                {method.is_default && (
                   <div className="absolute top-4 right-4 flex items-center gap-1 text-xs font-medium text-accent">
                     <Star className="w-3 h-3 fill-current" />
                     Default
@@ -296,19 +317,18 @@ const PaymentMethods = () => {
                 <CardHeader>
                   <CardTitle className="flex items-center gap-2">
                     <CreditCard className="w-5 h-5 text-primary" />
-                    {getCardIcon(method.type)}
+                    {getCardIcon(method.card_brand || method.type)}
                   </CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-4">
                   <div>
-                    <p className="font-semibold text-lg">•••• •••• •••• {method.last4}</p>
-                    <p className="text-sm text-muted-foreground">{method.holderName}</p>
+                    <p className="font-semibold text-lg">•••• •••• •••• {method.card_last4}</p>
                     <p className="text-sm text-muted-foreground">
-                      Expires {method.expiryMonth}/{method.expiryYear}
+                      {method.card_expiry ? `Expires ${method.card_expiry}` : 'Card'}
                     </p>
                   </div>
                   <div className="flex gap-2">
-                    {!method.isDefault && (
+                    {!method.is_default && (
                       <Button
                         variant="outline"
                         size="sm"
@@ -332,7 +352,7 @@ const PaymentMethods = () => {
                         <AlertDialogHeader>
                           <AlertDialogTitle>Remove payment method?</AlertDialogTitle>
                           <AlertDialogDescription>
-                            This will remove the card ending in {method.last4} from your account.
+                            This will remove the card ending in {method.card_last4} from your account.
                           </AlertDialogDescription>
                         </AlertDialogHeader>
                         <AlertDialogFooter>

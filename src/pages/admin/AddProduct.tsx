@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { AdminLayout } from '@/components/Layout/AdminLayout';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -12,46 +12,146 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { useNavigate } from 'react-router-dom';
-import { ArrowLeft, Upload, X } from 'lucide-react';
+import { ArrowLeft, Upload, X, Loader2 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
+import { createProduct, getCategories, getVendors } from '@/Api/ApiService';
+import type { Category, Vendor } from '@/types';
+import { toast as sonnerToast } from 'sonner';
 
 const AddProduct = () => {
   const navigate = useNavigate();
   const { toast } = useToast();
-  const [images, setImages] = useState<string[]>([]);
+  const [images, setImages] = useState<{ file: File; preview: string }[]>([]);
+  const [categories, setCategories] = useState<Category[]>([]);
+  const [vendors, setVendors] = useState<Vendor[]>([]);
+  const [loading, setLoading] = useState(false);
   const [formData, setFormData] = useState({
     name: '',
     description: '',
     category: '',
     price: '',
     comparePrice: '',
-    sku: '',
     stock: '',
-    weight: '',
     vendor: '',
+    tags: '',
   });
+
+  useEffect(() => {
+    fetchData();
+  }, []);
+
+  const fetchData = async () => {
+    try {
+      const [categoriesData, vendorsData] = await Promise.all([
+        getCategories(),
+        getVendors(),
+      ]);
+      setCategories(categoriesData);
+      setVendors(vendorsData.filter(v => v.approvalStatus === 'approved' || v.approval_status === 'approved'));
+    } catch (err: any) {
+      console.error('Failed to fetch data:', err);
+      sonnerToast.error('Failed to load data', {
+        description: err.message || 'Please try again later',
+      });
+    }
+  };
 
   const handleImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = e.target.files;
     if (files) {
-      const newImages = Array.from(files).map((file) =>
-        URL.createObjectURL(file)
-      );
+      const newImages = Array.from(files).map((file) => ({
+        file,
+        preview: URL.createObjectURL(file),
+      }));
       setImages([...images, ...newImages].slice(0, 5));
     }
   };
 
   const removeImage = (index: number) => {
+    // Revoke the object URL to free memory
+    URL.revokeObjectURL(images[index].preview);
     setImages(images.filter((_, i) => i !== index));
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    toast({
-      title: 'Product Added',
-      description: 'The product has been successfully added to the platform.',
-    });
-    navigate('/admin/products');
+
+    // Validate required fields
+    if (!formData.name || !formData.name.trim()) {
+      sonnerToast.error('Product name is required');
+      return;
+    }
+
+    if (!formData.description || !formData.description.trim()) {
+      sonnerToast.error('Product description is required');
+      return;
+    }
+
+    if (!formData.category) {
+      sonnerToast.error('Category is required');
+      return;
+    }
+
+    if (!formData.price || parseFloat(formData.price) < 0) {
+      sonnerToast.error('Valid price is required');
+      return;
+    }
+
+    if (!formData.vendor) {
+      sonnerToast.error('Vendor is required');
+      return;
+    }
+
+    if (images.length === 0) {
+      sonnerToast.error('Please upload at least one product image');
+      return;
+    }
+
+    try {
+      setLoading(true);
+
+      const productFormData = new FormData();
+      productFormData.append('name', formData.name);
+      productFormData.append('description', formData.description);
+      productFormData.append('category', formData.category);
+      productFormData.append('price', formData.price);
+      productFormData.append('vendor', formData.vendor);
+      productFormData.append('stock', formData.stock || '0');
+
+      if (formData.comparePrice) {
+        productFormData.append('original_price', formData.comparePrice);
+      }
+
+      if (formData.tags) {
+        const tagsArray = formData.tags.split(',').map(t => t.trim()).filter(t => t);
+        productFormData.append('tags', JSON.stringify(tagsArray));
+      }
+
+      // Add main product image
+      if (images.length > 0) {
+        productFormData.append('image', images[0].file);
+
+        // Add additional images as product_images
+        for (let i = 1; i < images.length; i++) {
+          productFormData.append('product_images', images[i].file);
+        }
+      }
+
+      await createProduct(productFormData);
+
+      toast({
+        title: 'Product Added',
+        description: 'The product has been successfully added to the platform.',
+      });
+      navigate('/admin/products');
+    } catch (err: any) {
+      console.error('Failed to create product:', err);
+      sonnerToast.error('Failed to create product', {
+        description: err.message || 'Please try again',
+      });
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -73,7 +173,7 @@ const AddProduct = () => {
       <form onSubmit={handleSubmit} className="max-w-4xl">
         <div className="bg-card border border-border rounded-lg p-6 mb-6">
           <h2 className="text-lg font-semibold mb-4">Basic Information</h2>
-          
+
           <div className="space-y-4">
             <div>
               <Label htmlFor="name">Product Name *</Label>
@@ -109,28 +209,30 @@ const AddProduct = () => {
                     <SelectValue placeholder="Select category" />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="electronics">Electronics</SelectItem>
-                    <SelectItem value="fashion">Fashion</SelectItem>
-                    <SelectItem value="home">Home & Garden</SelectItem>
-                    <SelectItem value="beauty">Beauty</SelectItem>
-                    <SelectItem value="sports">Sports</SelectItem>
+                    {categories.map((cat) => (
+                      <SelectItem key={cat.id} value={cat.id}>
+                        {cat.name}
+                      </SelectItem>
+                    ))}
                   </SelectContent>
                 </Select>
               </div>
 
               <div>
-                <Label htmlFor="vendor">Vendor</Label>
+                <Label htmlFor="vendor">Vendor *</Label>
                 <Select
                   value={formData.vendor}
                   onValueChange={(value) => setFormData({ ...formData, vendor: value })}
                 >
                   <SelectTrigger>
-                    <SelectValue placeholder="Select vendor (optional)" />
+                    <SelectValue placeholder="Select vendor" />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="vendor1">TechStore Inc.</SelectItem>
-                    <SelectItem value="vendor2">SportGear Ltd.</SelectItem>
-                    <SelectItem value="vendor3">HomeEssentials</SelectItem>
+                    {vendors.map((vendor) => (
+                      <SelectItem key={vendor.id} value={vendor.id}>
+                        {vendor.businessName || vendor.business_name}
+                      </SelectItem>
+                    ))}
                   </SelectContent>
                 </Select>
               </div>
@@ -140,12 +242,12 @@ const AddProduct = () => {
 
         <div className="bg-card border border-border rounded-lg p-6 mb-6">
           <h2 className="text-lg font-semibold mb-4">Product Images</h2>
-          
+
           <div className="grid grid-cols-2 md:grid-cols-5 gap-4 mb-4">
             {images.map((image, index) => (
               <div key={index} className="relative aspect-square">
                 <img
-                  src={image}
+                  src={image.preview}
                   alt={`Product ${index + 1}`}
                   className="w-full h-full object-cover rounded-lg"
                 />
@@ -160,7 +262,7 @@ const AddProduct = () => {
                 </Button>
               </div>
             ))}
-            
+
             {images.length < 5 && (
               <label className="aspect-square border-2 border-dashed border-border rounded-lg flex flex-col items-center justify-center cursor-pointer hover:border-primary transition-colors">
                 <Upload className="w-8 h-8 text-muted-foreground mb-2" />
@@ -176,13 +278,13 @@ const AddProduct = () => {
             )}
           </div>
           <p className="text-sm text-muted-foreground">
-            Upload up to 5 images. First image will be the main product image.
+            Upload up to 5 product images. First image will be the main product image.
           </p>
         </div>
 
         <div className="bg-card border border-border rounded-lg p-6 mb-6">
           <h2 className="text-lg font-semibold mb-4">Pricing & Inventory</h2>
-          
+
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
               <Label htmlFor="price">Price *</Label>
@@ -210,16 +312,6 @@ const AddProduct = () => {
             </div>
 
             <div>
-              <Label htmlFor="sku">SKU</Label>
-              <Input
-                id="sku"
-                value={formData.sku}
-                onChange={(e) => setFormData({ ...formData, sku: e.target.value })}
-                placeholder="Product SKU"
-              />
-            </div>
-
-            <div>
               <Label htmlFor="stock">Stock Quantity *</Label>
               <Input
                 id="stock"
@@ -232,22 +324,30 @@ const AddProduct = () => {
             </div>
 
             <div>
-              <Label htmlFor="weight">Weight (kg)</Label>
+              <Label htmlFor="tags">Tags (comma-separated)</Label>
               <Input
-                id="weight"
-                type="number"
-                step="0.01"
-                value={formData.weight}
-                onChange={(e) => setFormData({ ...formData, weight: e.target.value })}
-                placeholder="0.00"
+                id="tags"
+                value={formData.tags}
+                onChange={(e) => setFormData({ ...formData, tags: e.target.value })}
+                placeholder="e.g., electronics, smartphone, featured"
               />
+              <p className="text-xs text-muted-foreground mt-1">
+                Separate tags with commas
+              </p>
             </div>
           </div>
         </div>
 
         <div className="flex gap-4">
-          <Button type="submit" size="lg">
-            Add Product
+          <Button type="submit" size="lg" disabled={loading}>
+            {loading ? (
+              <>
+                <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                Creating Product...
+              </>
+            ) : (
+              'Add Product'
+            )}
           </Button>
           <Button
             type="button"

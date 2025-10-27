@@ -1,39 +1,94 @@
+import { useState, useEffect } from 'react';
 import { AdminLayout } from '@/components/Layout/AdminLayout';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card';
-import { DollarSign, Users, Store, TrendingUp, ShoppingBag, Activity } from 'lucide-react';
+import { DollarSign, Users, Store, TrendingUp, ShoppingBag, Activity, Loader2 } from 'lucide-react';
+import { getAdminStats, getUsers, getVendors } from '@/Api/ApiService';
+import { toast } from 'sonner';
 
 const AdminDashboard = () => {
-  const stats = [
+  const [loading, setLoading] = useState(true);
+  const [stats, setStats] = useState({
+    totalRevenue: 0,
+    totalUsers: 0,
+    totalVendors: 0,
+    totalOrders: 0,
+    activeUsers: 0,
+    approvedVendors: 0,
+    pendingVendors: 0,
+    recentOrders: 0,
+  });
+
+  useEffect(() => {
+    fetchDashboardData();
+  }, []);
+
+  const fetchDashboardData = async () => {
+    try {
+      setLoading(true);
+
+      // Try to fetch from admin stats endpoint
+      try {
+        const statsData = await getAdminStats();
+        setStats(statsData);
+      } catch (err) {
+        // Fallback: Calculate stats from individual endpoints
+        const [users, vendors] = await Promise.all([
+          getUsers(),
+          getVendors(),
+        ]);
+
+        setStats({
+          totalRevenue: 0, // Would need orders endpoint
+          totalUsers: users.length,
+          totalVendors: vendors.length,
+          totalOrders: 0, // Would need orders endpoint
+          activeUsers: users.filter(u => u.isActive).length,
+          approvedVendors: vendors.filter(v => v.approvalStatus === 'approved').length,
+          pendingVendors: vendors.filter(v => v.approvalStatus === 'pending').length,
+          recentOrders: 0, // Would need orders endpoint
+        });
+      }
+    } catch (err: any) {
+      console.error('Error fetching dashboard data:', err);
+      toast.error('Failed to load dashboard data', {
+        description: err.message || 'Please try again later',
+      });
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const statsCards = [
     {
-      title: 'Total Revenue',
-      value: '$124,350',
-      change: '+12.5%',
-      icon: DollarSign,
-      description: 'Platform revenue this month',
-      color: 'text-accent'
-    },
-    {
-      title: 'Active Users',
-      value: '12,345',
-      change: '+8.2%',
+      title: 'Total Users',
+      value: stats.totalUsers.toLocaleString(),
+      change: `${stats.activeUsers} active`,
       icon: Users,
       description: 'Registered users',
       color: 'text-primary'
     },
     {
-      title: 'Active Vendors',
-      value: '432',
-      change: '+15.3%',
+      title: 'Total Vendors',
+      value: stats.totalVendors.toLocaleString(),
+      change: `${stats.approvedVendors} approved`,
       icon: Store,
-      description: 'Vendors selling on platform',
+      description: 'Vendors on platform',
       color: 'text-secondary'
     },
     {
+      title: 'Pending Approvals',
+      value: stats.pendingVendors.toLocaleString(),
+      change: 'Requires action',
+      icon: Activity,
+      description: 'Vendor applications',
+      color: 'text-warning'
+    },
+    {
       title: 'Total Orders',
-      value: '8,945',
-      change: '+23.1%',
+      value: stats.totalOrders.toLocaleString(),
+      change: `${stats.recentOrders} recent`,
       icon: ShoppingBag,
-      description: 'Orders this month',
+      description: 'Platform orders',
       color: 'text-success'
     },
   ];
@@ -45,6 +100,16 @@ const AdminDashboard = () => {
     { action: 'Product reported', vendor: 'Electronics Pro', time: '2 hours ago' },
     { action: 'New user registration', vendor: 'N/A', time: '3 hours ago' },
   ];
+
+  if (loading) {
+    return (
+      <AdminLayout title="Dashboard" description="Platform overview and stats">
+        <div className="flex items-center justify-center min-h-[400px]">
+          <Loader2 className="w-8 h-8 animate-spin text-primary" />
+        </div>
+      </AdminLayout>
+    );
+  }
 
   return (
     <AdminLayout title="Dashboard" description="Platform overview and stats">
@@ -59,7 +124,7 @@ const AdminDashboard = () => {
         <main className="container pb-12">
           {/* Stats Grid */}
           <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-4 mb-8">
-            {stats.map((stat) => (
+            {statsCards.map((stat) => (
               <Card key={stat.title}>
                 <CardHeader className="flex flex-row items-center justify-between pb-2">
                   <CardTitle className="text-sm font-medium text-muted-foreground">
@@ -73,9 +138,7 @@ const AdminDashboard = () => {
                     {stat.description}
                   </p>
                   <div className="flex items-center mt-2">
-                    <TrendingUp className="w-4 h-4 text-success mr-1" />
-                    <span className="text-sm font-medium text-success">{stat.change}</span>
-                    <span className="text-xs text-muted-foreground ml-1">vs last month</span>
+                    <span className="text-sm font-medium text-muted-foreground">{stat.change}</span>
                   </div>
                 </CardContent>
               </Card>

@@ -27,21 +27,26 @@ import VendorProducts from "./pages/vendor/VendorProducts";
 import VendorOrders from "./pages/vendor/VendorOrders";
 import VendorAnalytics from "./pages/vendor/VendorAnalytics";
 import VendorSettings from "./pages/vendor/VendorSettings";
+import VendorReviews from "./pages/vendor/VendorReviews";
 import AdminDashboard from "./pages/admin/Dashboard";
 import AdminVendors from "./pages/admin/Vendors";
 import AdminCustomers from "./pages/admin/Customers";
 import AdminProducts from "./pages/admin/Products";
 import AdminAddProduct from "./pages/admin/AddProduct";
+import AdminEditProduct from "./pages/admin/EditProduct";
 import AdminReports from "./pages/admin/Reports";
 import AdminUserManager from "./pages/admin/UserManager";
 import AdminSystemSettings from "./pages/admin/SystemSettings";
-
+import DocumentVerification from "./pages/admin/DocumentVerification";
+import CategoryManagement from "./pages/admin/CategoryManagement";
+import FAQManagement from "./pages/admin/FAQManagement";
+import PolicyManagement from "./pages/admin/PolicyManagement";
 import { AuthProvider } from "@/hooks/useAuth";
-
 import ForgotPassword from "./pages/customer/ForgetPassword";
 import OrderDetail from "./pages/customer/OrderDetail";
 import OrderTracking from "./pages/customer/OrderTracking";
 import AddProduct from "./pages/vendor/AddProducts";
+import EditProduct from "./pages/vendor/EditProduct";
 import VendorOrderDetail from "./pages/vendor/VendorOrderDetail";
 
 import ShippingPolicy from "./pages/vendor/ShippingPolicy";
@@ -94,15 +99,22 @@ const App = () => (
             <Route path="/vendor/dashboard" element={<ProtectedRoute allowedRoles={['vendor']}><VendorDashboard /></ProtectedRoute>} />
             <Route path="/vendor/products" element={<ProtectedRoute allowedRoles={['vendor']}><VendorProducts /></ProtectedRoute>} />
             <Route path="/vendor/products/new" element={<ProtectedRoute allowedRoles={['vendor']}><AddProduct /></ProtectedRoute>} />
+            <Route path="/vendor/products/edit/:id" element={<ProtectedRoute allowedRoles={['vendor']}><EditProduct /></ProtectedRoute>} />
             <Route path="/vendor/orders" element={<ProtectedRoute allowedRoles={['vendor']}><VendorOrders /></ProtectedRoute>} />
             <Route path="/vendor/orders/:id" element={<ProtectedRoute allowedRoles={['vendor']}><VendorOrderDetail /></ProtectedRoute>} />
+            <Route path="/vendor/reviews" element={<ProtectedRoute allowedRoles={['vendor']}><VendorReviews /></ProtectedRoute>} />
             <Route path="/vendor/analytics" element={<ProtectedRoute allowedRoles={['vendor']}><VendorAnalytics /></ProtectedRoute>} />
             <Route path="/vendor/settings" element={<ProtectedRoute allowedRoles={['vendor']}><VendorSettings /></ProtectedRoute>} />
             <Route path="/admin/dashboard" element={<ProtectedRoute allowedRoles={['admin']}><AdminDashboard /></ProtectedRoute>} />
             <Route path="/admin/vendors" element={<ProtectedRoute allowedRoles={['admin']}><AdminVendors /></ProtectedRoute>} />
+            <Route path="/admin/documents" element={<ProtectedRoute allowedRoles={['admin']}><DocumentVerification /></ProtectedRoute>} />
             <Route path="/admin/customers" element={<ProtectedRoute allowedRoles={['admin']}><AdminCustomers /></ProtectedRoute>} />
             <Route path="/admin/products" element={<ProtectedRoute allowedRoles={['admin']}><AdminProducts /></ProtectedRoute>} />
             <Route path="/admin/products/new" element={<ProtectedRoute allowedRoles={['admin']}><AdminAddProduct /></ProtectedRoute>} />
+            <Route path="/admin/products/:id/edit" element={<ProtectedRoute allowedRoles={['admin']}><AdminEditProduct /></ProtectedRoute>} />
+            <Route path="/admin/categories" element={<ProtectedRoute allowedRoles={['admin']}><CategoryManagement /></ProtectedRoute>} />
+            <Route path="/admin/faqs" element={<ProtectedRoute allowedRoles={['admin']}><FAQManagement /></ProtectedRoute>} />
+            <Route path="/admin/policies" element={<ProtectedRoute allowedRoles={['admin']}><PolicyManagement /></ProtectedRoute>} />
             <Route path="/admin/reports" element={<ProtectedRoute allowedRoles={['admin']}><AdminReports /></ProtectedRoute>} />
             <Route path="/admin/users" element={<ProtectedRoute allowedRoles={['admin']}><AdminUserManager /></ProtectedRoute>} />
             <Route path="/admin/settings" element={<ProtectedRoute allowedRoles={['admin']}><AdminSystemSettings /></ProtectedRoute>} />

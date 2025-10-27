@@ -1,48 +1,37 @@
+import { useState, useEffect } from 'react';
 import { TopNav } from '@/components/common/TopNav';
 import { BottomNav } from '@/components/common/BottomNav';
 import { useResponsive } from '@/hooks/useResponsive';
 import { Package, Truck, CheckCircle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Link } from 'react-router-dom';
+import { getOrders } from '@/Api/ApiService';
+import { Order } from '@/types';
+import { useAuth } from '@/hooks/useAuth';
 
 const Orders = () => {
   const { isMobile } = useResponsive();
+  const { user } = useAuth(); // Get current user
+  const [orders, setOrders] = useState<Order[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
-  const orders = [
-    {
-      id: 'ORD-001',
-      date: '2025-01-15',
-      status: 'delivered',
-      total: 349.98,
-      items: 2,
-      products: [
-        { name: 'Wireless Headphones', price: 199.99, quantity: 1 },
-        { name: 'Modern Watch', price: 149.99, quantity: 1 },
-      ],
-    },
-    {
-      id: 'ORD-002',
-      date: '2025-01-12',
-      status: 'shipped',
-      total: 149.99,
-      items: 1,
-      products: [
-        { name: 'Designer Sunglasses', price: 129.99, quantity: 1 },
-      ],
-    },
-    {
-      id: 'ORD-003',
-      date: '2025-01-08',
-      status: 'processing',
-      total: 289.97,
-      items: 3,
-      products: [
-        { name: 'Smart Fitness Tracker', price: 89.99, quantity: 1 },
-        { name: 'Running Sneakers', price: 99.99, quantity: 1 },
-        { name: 'Wireless Keyboard', price: 99.99, quantity: 1 },
-      ],
-    },
-  ];
+  useEffect(() => {
+    const fetchOrders = async () => {
+      try {
+        setLoading(true);
+        // Use backend filtering for customer
+        const data = await getOrders({ customer: user.id, ordering: '-created_at' });
+        setOrders(data);
+      } catch (err) {
+        console.error('Error fetching orders:', err);
+        setError('Failed to load orders');
+      } finally {
+        setLoading(false);
+      }
+    };
+    if (user) fetchOrders();
+  }, [user]);
 
   const getStatusIcon = (status: string) => {
     switch (status) {
@@ -57,68 +46,104 @@ const Orders = () => {
     return status.charAt(0).toUpperCase() + status.slice(1);
   };
 
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-background">
+        <TopNav />
+        <main className={`container mx-auto px-4 py-6 ${isMobile ? 'pb-20' : ''}`}>
+          <h1 className="text-3xl font-bold mb-6">My Orders</h1>
+          <div className="space-y-4">
+            {[...Array(3)].map((_, i) => (
+              <div key={i} className="h-48 bg-muted animate-pulse rounded-lg" />
+            ))}
+          </div>
+        </main>
+        {isMobile && <BottomNav />}
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <div className="min-h-screen bg-background">
+        <TopNav />
+        <main className={`container mx-auto px-4 py-6 ${isMobile ? 'pb-20' : ''}`}>
+          <h1 className="text-3xl font-bold mb-6">My Orders</h1>
+          <div className="text-center py-12">
+            <p className="text-destructive text-lg mb-4">{error}</p>
+            <Button onClick={() => window.location.reload()}>Retry</Button>
+          </div>
+        </main>
+        {isMobile && <BottomNav />}
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-screen bg-background">
       <TopNav />
-      
+
       <main className={`container mx-auto px-4 py-6 ${isMobile ? 'pb-20' : ''}`}>
         <h1 className="text-3xl font-bold mb-6">My Orders</h1>
 
-        <div className="space-y-4">
-          {orders.map((order) => (
-            <div key={order.id} className="bg-card border border-border rounded-lg p-6">
-              {/* Order Header */}
-              <div className="flex flex-col md:flex-row md:items-center md:justify-between mb-4 pb-4 border-b border-border">
-                <div>
-                  <h3 className="text-lg font-bold mb-1">Order {order.id}</h3>
-                  <p className="text-sm text-muted-foreground">Placed on {order.date}</p>
-                </div>
-                <div className="flex items-center gap-3 mt-3 md:mt-0">
-                  {getStatusIcon(order.status)}
-                  <span className="font-semibold">{getStatusText(order.status)}</span>
-                </div>
-              </div>
-
-              {/* Order Items */}
-              <div className="space-y-3 mb-4">
-                {order.products.map((product, index) => (
-                  <div key={index} className="flex items-center justify-between">
-                    <div>
-                      <p className="font-medium">{product.name}</p>
-                      <p className="text-sm text-muted-foreground">Qty: {product.quantity}</p>
-                    </div>
-                    <p className="font-semibold">${product.price.toFixed(2)}</p>
-                  </div>
-                ))}
-              </div>
-
-              {/* Order Footer */}
-              <div className="flex items-center justify-between pt-4 border-t border-border">
-                <div>
-                  <p className="text-sm text-muted-foreground">Total Amount</p>
-                  <p className="text-xl font-bold">${order.total.toFixed(2)}</p>
-                </div>
-                <div className="flex gap-2">
-                  <Link to={`/orders/${order.id}`}>
-                    <Button variant="outline">View Details</Button>
-                  </Link>
-                  <Link to={`/orders/${order.id}/track`}>
-                    <Button variant="default">Track Order</Button>
-                  </Link>
-                </div>
-              </div>
-            </div>
-          ))}
-        </div>
-
-        {orders.length === 0 && (
-          <div className="text-center py-20">
-            <Package className="w-20 h-20 text-muted-foreground mx-auto mb-4" />
-            <h2 className="text-2xl font-bold mb-2">No orders yet</h2>
-            <p className="text-muted-foreground mb-6">Start shopping to see your orders here</p>
+        {orders.length === 0 ? (
+          <div className="text-center py-12">
+            <Package className="w-24 h-24 text-muted-foreground mx-auto mb-4" />
+            <p className="text-muted-foreground text-lg mb-4">No orders yet</p>
             <Link to="/products">
-              <Button variant="gradient" size="lg">Browse Products</Button>
+              <Button>Start Shopping</Button>
             </Link>
+          </div>
+        ) : (
+          <div className="space-y-4">
+            {orders.map((order) => (
+              <div key={order.id} className="bg-card border border-border rounded-lg p-6">
+                {/* Order Header */}
+                <div className="flex flex-col md:flex-row md:items-center md:justify-between mb-4 pb-4 border-b border-border">
+                  <div>
+                    <h3 className="text-lg font-bold mb-1">Order {order.order_number}</h3>
+                    <p className="text-sm text-muted-foreground">
+                      Placed on {new Date(order.created_at).toLocaleDateString()}
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-3 mt-3 md:mt-0">
+                    {getStatusIcon(order.status)}
+                    <span className="font-semibold">{getStatusText(order.status)}</span>
+                  </div>
+                </div>
+
+                {/* Order Items */}
+                {order.items && order.items.length > 0 && (
+                  <div className="space-y-3 mb-4">
+                    {order.items.map((item, index) => (
+                      <div key={index} className="flex items-center justify-between">
+                        <div>
+                          <p className="font-medium">{item.product_name}</p>
+                          <p className="text-sm text-muted-foreground">Qty: {item.quantity}</p>
+                        </div>
+                        <p className="font-semibold">${Number(item.price).toFixed(2)}</p>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                {/* Order Footer */}
+                <div className="flex items-center justify-between pt-4 border-t border-border">
+                  <div>
+                    <p className="text-sm text-muted-foreground">Total Amount</p>
+                    <p className="text-xl font-bold">${Number(order.total).toFixed(2)}</p>
+                  </div>
+                  <div className="flex gap-2">
+                    <Link to={`/orders/${order.id}`}>
+                      <Button variant="outline">View Details</Button>
+                    </Link>
+                    <Link to={`/orders/${order.id}/track`}>
+                      <Button variant="default">Track Order</Button>
+                    </Link>
+                  </div>
+                </div>
+              </div>
+            ))}
           </div>
         )}
       </main>

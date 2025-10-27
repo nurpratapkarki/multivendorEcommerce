@@ -3,8 +3,9 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/u
 import { Button } from '@/components/ui/button';
 import { Star, ShoppingCart, Heart } from 'lucide-react';
 import { Product } from '@/types';
-import { useCart } from '@/hooks/useCart';
-import { useToast } from '@/hooks/use-toast';
+import { useBackendCart } from '@/hooks/useBackendCart';
+import { useAuth } from '@/hooks/useAuth';
+import { toast } from 'sonner';
 
 interface QuickViewModalProps {
   product: Product | null;
@@ -13,19 +14,30 @@ interface QuickViewModalProps {
 }
 
 export const QuickViewModal = ({ product, isOpen, onClose }: QuickViewModalProps) => {
-  const { addItem } = useCart();
-  const { toast } = useToast();
+  const { isAuthenticated } = useAuth();
+  const { addItem } = useBackendCart();
   const [quantity, setQuantity] = useState(1);
 
   if (!product) return null;
 
-  const handleAddToCart = () => {
-    addItem(product, quantity);
-    toast({
-      title: "Added to cart",
-      description: `${product.name} has been added to your cart.`,
-    });
-    onClose();
+  const handleAddToCart = async () => {
+    if (!isAuthenticated) {
+      toast.error('Please log in to add items to cart');
+      return;
+    }
+
+    try {
+      await addItem(product, quantity);
+      toast.success('Added to cart', {
+        description: `${product.name} has been added to your cart.`,
+      });
+      onClose();
+    } catch (error) {
+      console.error('Error adding to cart:', error);
+      toast.error('Failed to add to cart', {
+        description: 'Please try again',
+      });
+    }
   };
 
   return (
@@ -34,7 +46,7 @@ export const QuickViewModal = ({ product, isOpen, onClose }: QuickViewModalProps
         <DialogHeader>
           <DialogTitle>Quick View</DialogTitle>
         </DialogHeader>
-        
+
         <div className="grid md:grid-cols-2 gap-6">
           {/* Image */}
           <div className="aspect-square rounded-lg overflow-hidden bg-muted">
@@ -54,19 +66,18 @@ export const QuickViewModal = ({ product, isOpen, onClose }: QuickViewModalProps
                   {[...Array(5)].map((_, i) => (
                     <Star
                       key={i}
-                      className={`w-4 h-4 ${
-                        i < Math.floor(product.rating)
-                          ? 'fill-accent text-accent'
-                          : 'text-muted'
-                      }`}
+                      className={`w-4 h-4 ${i < Math.floor(Number(product.rating || 0))
+                        ? 'fill-accent text-accent'
+                        : 'text-muted'
+                        }`}
                     />
                   ))}
                 </div>
                 <span className="text-sm text-muted-foreground">
-                  ({product.rating.toFixed(1)})
+                  ({Number(product.rating || 0).toFixed(1)})
                 </span>
               </div>
-              <p className="text-3xl font-bold text-primary">${product.price}</p>
+              <p className="text-3xl font-bold text-primary">${Number(product.price).toFixed(2)}</p>
             </div>
 
             <div className="border-t border-b border-border py-4">
@@ -77,10 +88,14 @@ export const QuickViewModal = ({ product, isOpen, onClose }: QuickViewModalProps
 
             <div>
               <p className="text-sm text-muted-foreground mb-2">
-                Sold by: <span className="font-medium text-foreground">{product.vendor.name}</span>
+                Sold by: <span className="font-medium text-foreground">
+                  {product.vendor_name || product.vendor?.name || 'Unknown Vendor'}
+                </span>
               </p>
               <p className="text-sm text-muted-foreground">
-                Category: <span className="font-medium text-foreground">{product.category}</span>
+                Category: <span className="font-medium text-foreground">
+                  {product.category_name || product.category?.name || 'Uncategorized'}
+                </span>
               </p>
             </div>
 

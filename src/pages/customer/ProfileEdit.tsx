@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { TopNav } from '@/components/common/TopNav';
 import { BottomNav } from '@/components/common/BottomNav';
@@ -10,13 +10,12 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Switch } from '@/components/ui/switch';
 import { Separator } from '@/components/ui/separator';
-import { 
-  User, 
-  Mail, 
-  Phone, 
-  Calendar, 
-  Upload, 
-  Save, 
+import {
+  User,
+  Mail,
+  Phone,
+  Upload,
+  Save,
   Lock,
   Bell,
   Globe,
@@ -30,6 +29,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { useResponsive } from '@/hooks/useResponsive';
 import { PasswordInput } from '@/components/ui/password-input';
 import { PasswordStrength } from '@/components/ui/password-strength';
+import { getCurrentUser, updateUserProfile, changePassword } from '@/Api/ApiService';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -44,17 +44,15 @@ import {
 
 const ProfileEdit = () => {
   const navigate = useNavigate();
-  const { user } = useAuth();
+  const { user, setUser } = useAuth();
   const { isMobile } = useResponsive();
   const [isLoading, setIsLoading] = useState(false);
-  
+
   const [profileData, setProfileData] = useState({
-    firstName: 'John',
-    lastName: 'Doe',
-    email: user?.email || 'john@example.com',
-    phone: '+1 (555) 123-4567',
-    dateOfBirth: '1990-01-01',
-    gender: 'male',
+    firstName: '',
+    lastName: '',
+    email: '',
+    phone: '',
   });
 
   const [passwordData, setPasswordData] = useState({
@@ -77,12 +75,54 @@ const ProfileEdit = () => {
     twoFactorEnabled: false,
   });
 
+  // Fetch current user data
+  useEffect(() => {
+    const fetchUserData = async () => {
+      try {
+        setIsLoading(true);
+        const userData = await getCurrentUser();
+        setProfileData({
+          firstName: userData.first_name || userData.firstName || '',
+          lastName: userData.last_name || userData.lastName || '',
+          email: userData.email || '',
+          phone: userData.phone || '',
+        });
+      } catch (error) {
+        console.error('Error fetching user data:', error);
+        toast.error('Failed to load profile data');
+      } finally {
+        setIsLoading(false);
+      }
+    };
+
+    fetchUserData();
+  }, []);
+
   const handleProfileUpdate = async () => {
-    setIsLoading(true);
-    setTimeout(() => {
-      setIsLoading(false);
+    try {
+      setIsLoading(true);
+      const updatedUser = await updateUserProfile({
+        first_name: profileData.firstName,
+        last_name: profileData.lastName,
+        phone: profileData.phone,
+      });
+
+      // Update local user state
+      if (setUser) {
+        setUser({
+          ...user,
+          firstName: updatedUser.first_name || updatedUser.firstName,
+          lastName: updatedUser.last_name || updatedUser.lastName,
+          phone: updatedUser.phone,
+        });
+      }
+
       toast.success('Profile updated successfully!');
-    }, 1000);
+    } catch (error: any) {
+      toast.error(error.message || 'Failed to update profile');
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   const handlePasswordChange = async () => {
@@ -94,12 +134,25 @@ const ProfileEdit = () => {
       toast.error('Password must be at least 8 characters');
       return;
     }
-    setIsLoading(true);
-    setTimeout(() => {
-      setIsLoading(false);
+
+    try {
+      setIsLoading(true);
+      await changePassword({
+        current_password: passwordData.currentPassword,
+        new_password: passwordData.newPassword,
+      });
+
       toast.success('Password changed successfully!');
-      setPasswordData({ currentPassword: '', newPassword: '', confirmPassword: '' });
-    }, 1000);
+      setPasswordData({
+        currentPassword: '',
+        newPassword: '',
+        confirmPassword: '',
+      });
+    } catch (error: any) {
+      toast.error(error.message || 'Failed to change password');
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   const handlePreferencesUpdate = async () => {
@@ -212,39 +265,6 @@ const ProfileEdit = () => {
                       onChange={(e) => setProfileData({ ...profileData, phone: e.target.value })}
                       className="pl-10"
                     />
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <div className="space-y-2">
-                    <Label htmlFor="dateOfBirth">Date of Birth</Label>
-                    <div className="relative">
-                      <Calendar className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
-                      <Input
-                        id="dateOfBirth"
-                        type="date"
-                        value={profileData.dateOfBirth}
-                        onChange={(e) => setProfileData({ ...profileData, dateOfBirth: e.target.value })}
-                        className="pl-10"
-                      />
-                    </div>
-                  </div>
-                  <div className="space-y-2">
-                    <Label htmlFor="gender">Gender</Label>
-                    <Select
-                      value={profileData.gender}
-                      onValueChange={(value) => setProfileData({ ...profileData, gender: value })}
-                    >
-                      <SelectTrigger>
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="male">Male</SelectItem>
-                        <SelectItem value="female">Female</SelectItem>
-                        <SelectItem value="other">Other</SelectItem>
-                        <SelectItem value="prefer-not-to-say">Prefer not to say</SelectItem>
-                      </SelectContent>
-                    </Select>
                   </div>
                 </div>
 

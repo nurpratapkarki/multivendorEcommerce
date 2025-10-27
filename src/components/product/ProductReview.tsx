@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
 import { Star, ThumbsUp, ThumbsDown } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Separator } from '@/components/ui/separator';
@@ -6,72 +6,60 @@ import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Badge } from '@/components/ui/badge';
 import { toast } from 'sonner';
-
-interface Review {
-  id: string;
-  author: string;
-  rating: number;
-  date: string;
-  text: string;
-  verified: boolean;
-  helpful: number;
-  notHelpful: number;
-  images?: string[];
-}
+import { Review } from '@/types';
+import { markReviewHelpful } from '@/Api/ApiService';
 
 interface ProductReviewsProps {
   productId: string;
   averageRating: number;
   totalReviews: number;
+  reviews: Review[];
 }
 
-export const ProductReviews = ({ productId, averageRating, totalReviews }: ProductReviewsProps) => {
+export const ProductReviews = ({ productId, averageRating, totalReviews, reviews: initialReviews }: ProductReviewsProps) => {
   const [sortBy, setSortBy] = useState('helpful');
   const [filterRating, setFilterRating] = useState('all');
+  const [reviews, setReviews] = useState<Review[]>(initialReviews);
 
-  const reviews: Review[] = [
-    {
-      id: '1',
-      author: 'John Doe',
-      rating: 5,
-      date: '2025-01-10',
-      text: 'Excellent product! Exceeded my expectations. The quality is outstanding and delivery was very fast.',
-      verified: true,
-      helpful: 24,
-      notHelpful: 2,
-    },
-    {
-      id: '2',
-      author: 'Jane Smith',
-      rating: 4,
-      date: '2025-01-08',
-      text: 'Good value for money. Works as described, though the packaging could be better.',
-      verified: true,
-      helpful: 15,
-      notHelpful: 1,
-    },
-    {
-      id: '3',
-      author: 'Mike Johnson',
-      rating: 5,
-      date: '2025-01-05',
-      text: 'Love it! This is my second purchase and I\'m very satisfied with both.',
-      verified: true,
-      helpful: 8,
-      notHelpful: 0,
-    },
-  ];
+  // Calculate rating distribution from actual reviews
+  const ratingDistribution = useMemo(() => {
+    const distribution = [
+      { stars: 5, count: 0, percentage: 0 },
+      { stars: 4, count: 0, percentage: 0 },
+      { stars: 3, count: 0, percentage: 0 },
+      { stars: 2, count: 0, percentage: 0 },
+      { stars: 1, count: 0, percentage: 0 },
+    ];
 
-  const ratingDistribution = [
-    { stars: 5, count: 45, percentage: 75 },
-    { stars: 4, count: 10, percentage: 17 },
-    { stars: 3, count: 3, percentage: 5 },
-    { stars: 2, count: 2, percentage: 3 },
-    { stars: 1, count: 0, percentage: 0 },
-  ];
+    reviews.forEach(review => {
+      const index = 5 - review.rating;
+      if (index >= 0 && index < 5) {
+        distribution[index].count++;
+      }
+    });
 
-  const handleVoteHelpful = (reviewId: string, helpful: boolean) => {
-    toast.success(helpful ? 'Marked as helpful' : 'Feedback recorded');
+    const total = reviews.length || 1;
+    distribution.forEach(item => {
+      item.percentage = Math.round((item.count / total) * 100);
+    });
+
+    return distribution;
+  }, [reviews]);
+
+  const handleVoteHelpful = async (reviewId: string, helpful: boolean) => {
+    try {
+      await markReviewHelpful(reviewId);
+      // Update local state
+      setReviews(reviews.map(r =>
+        r.id === reviewId
+          ? { ...r, helpful_count: (r.helpful_count || 0) + 1 }
+          : r
+      ));
+      toast.success(helpful ? 'Marked as helpful' : 'Feedback recorded');
+    } catch (error) {
+      console.error('Error marking review as helpful:', error);
+      toast.error('Failed to record feedback');
+    }
   };
 
   return (
@@ -84,9 +72,8 @@ export const ProductReviews = ({ productId, averageRating, totalReviews }: Produ
             {[...Array(5)].map((_, i) => (
               <Star
                 key={i}
-                className={`w-5 h-5 ${
-                  i < Math.floor(averageRating) ? 'fill-warning text-warning' : 'text-muted-foreground'
-                }`}
+                className={`w-5 h-5 ${i < Math.floor(averageRating) ? 'fill-warning text-warning' : 'text-muted-foreground'
+                  }`}
               />
             ))}
           </div>
@@ -143,73 +130,77 @@ export const ProductReviews = ({ productId, averageRating, totalReviews }: Produ
 
       {/* Reviews List */}
       <div className="space-y-6">
-        {reviews.map((review) => (
-          <div key={review.id}>
-            <div className="flex items-start gap-4">
-              <Avatar className="w-10 h-10">
-                <AvatarFallback>{review.author.split(' ').map(n => n[0]).join('')}</AvatarFallback>
-              </Avatar>
-              <div className="flex-1">
-                <div className="flex items-center gap-2 mb-2">
-                  <p className="font-semibold">{review.author}</p>
-                  {review.verified && (
-                    <Badge variant="secondary" className="text-xs">
-                      Verified Purchase
-                    </Badge>
-                  )}
-                </div>
-                <div className="flex items-center gap-2 mb-2">
-                  <div className="flex">
-                    {[...Array(5)].map((_, i) => (
-                      <Star
-                        key={i}
-                        className={`w-4 h-4 ${
-                          i < review.rating ? 'fill-warning text-warning' : 'text-muted-foreground'
-                        }`}
-                      />
-                    ))}
-                  </div>
-                  <span className="text-sm text-muted-foreground">{review.date}</span>
-                </div>
-                <p className="text-muted-foreground mb-3">{review.text}</p>
-                {review.images && review.images.length > 0 && (
-                  <div className="flex gap-2 mb-3">
-                    {review.images.map((image, index) => (
-                      <img
-                        key={index}
-                        src={image}
-                        alt={`Review ${index + 1}`}
-                        className="w-20 h-20 object-cover rounded-lg cursor-pointer hover:opacity-80 transition-opacity"
-                      />
-                    ))}
-                  </div>
-                )}
-                <div className="flex items-center gap-4">
-                  <span className="text-sm text-muted-foreground">Was this helpful?</span>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => handleVoteHelpful(review.id, true)}
-                    className="gap-1"
-                  >
-                    <ThumbsUp className="w-4 h-4" />
-                    {review.helpful}
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => handleVoteHelpful(review.id, false)}
-                    className="gap-1"
-                  >
-                    <ThumbsDown className="w-4 h-4" />
-                    {review.notHelpful}
-                  </Button>
-                </div>
-              </div>
-            </div>
-            <Separator className="mt-6" />
+        {reviews.length === 0 ? (
+          <div className="text-center py-12">
+            <p className="text-muted-foreground">No reviews yet. Be the first to review this product!</p>
           </div>
-        ))}
+        ) : (
+          reviews.map((review) => {
+            const customerName = review.customer?.name || review.customer?.email || 'Anonymous';
+            const reviewDate = new Date(review.createdAt || review.created_at || '').toLocaleDateString();
+
+            return (
+              <div key={review.id}>
+                <div className="flex items-start gap-4">
+                  <Avatar className="w-10 h-10">
+                    <AvatarFallback>{customerName.split(' ').map((n: string) => n[0]).join('')}</AvatarFallback>
+                  </Avatar>
+                  <div className="flex-1">
+                    <div className="flex items-center gap-2 mb-2">
+                      <p className="font-semibold">{customerName}</p>
+                      {(review.isVerifiedPurchase || review.is_verified_purchase) && (
+                        <Badge variant="secondary" className="text-xs">
+                          Verified Purchase
+                        </Badge>
+                      )}
+                    </div>
+                    <div className="flex items-center gap-2 mb-2">
+                      <div className="flex">
+                        {[...Array(5)].map((_, i) => (
+                          <Star
+                            key={i}
+                            className={`w-4 h-4 ${i < review.rating ? 'fill-warning text-warning' : 'text-muted-foreground'
+                              }`}
+                          />
+                        ))}
+                      </div>
+                      <span className="text-sm text-muted-foreground">{reviewDate}</span>
+                    </div>
+                    {review.title && (
+                      <p className="font-semibold mb-1">{review.title}</p>
+                    )}
+                    <p className="text-muted-foreground mb-3">{review.comment}</p>
+                    {review.images && review.images.length > 0 && (
+                      <div className="flex gap-2 mb-3">
+                        {review.images.map((image, index) => (
+                          <img
+                            key={index}
+                            src={image}
+                            alt={`Review ${index + 1}`}
+                            className="w-20 h-20 object-cover rounded-lg cursor-pointer hover:opacity-80 transition-opacity"
+                          />
+                        ))}
+                      </div>
+                    )}
+                    <div className="flex items-center gap-4">
+                      <span className="text-sm text-muted-foreground">Was this helpful?</span>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => handleVoteHelpful(review.id, true)}
+                        className="gap-1"
+                      >
+                        <ThumbsUp className="w-4 h-4" />
+                        {review.helpfulCount || review.helpful_count || 0}
+                      </Button>
+                    </div>
+                  </div>
+                </div>
+                <Separator className="mt-6" />
+              </div>
+            );
+          })
+        )}
       </div>
 
       {/* Load More */}

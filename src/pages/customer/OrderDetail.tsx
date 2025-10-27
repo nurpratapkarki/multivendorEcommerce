@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import { TopNav } from '@/components/common/TopNav';
 import { BottomNav } from '@/components/common/BottomNav';
@@ -6,12 +6,12 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Separator } from '@/components/ui/separator';
 import { Badge } from '@/components/ui/badge';
-import { 
-  Package, 
-  Truck, 
-  CheckCircle, 
-  MapPin, 
-  CreditCard, 
+import {
+  Package,
+  Truck,
+  CheckCircle,
+  MapPin,
+  CreditCard,
   Download,
   ArrowLeft,
   MessageCircle,
@@ -31,78 +31,86 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from '@/components/ui/alert-dialog';
+import { getOrder, cancelOrder } from '@/Api/ApiService';
+import { Order } from '@/types';
 
 const OrderDetail = () => {
   const { id } = useParams();
   const navigate = useNavigate();
   const { isMobile } = useResponsive();
-  const [orderStatus, setOrderStatus] = useState('shipped');
+  const [order, setOrder] = useState<Order | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
-  const order = {
-    id: 'ORD-001',
-    date: '2025-01-15',
-    status: orderStatus,
-    total: 349.98,
-    subtotal: 299.98,
-    shipping: 15.00,
-    tax: 35.00,
-    estimatedDelivery: '2025-01-20',
-    trackingNumber: 'TRK123456789',
-    products: [
-      { 
-        id: '1',
-        name: 'Wireless Headphones', 
-        price: 199.99, 
-        quantity: 1,
-        image: '/placeholder.svg',
-        vendor: 'TechStore'
-      },
-      { 
-        id: '2',
-        name: 'Modern Watch', 
-        price: 149.99, 
-        quantity: 1,
-        image: '/placeholder.svg',
-        vendor: 'WatchCo'
-      },
-    ],
-    shippingAddress: {
-      name: 'John Doe',
-      address: '123 Main Street, Apt 4B',
-      city: 'New York',
-      state: 'NY',
-      zipCode: '10001',
-      phone: '+1 (555) 123-4567'
-    },
-    billingAddress: {
-      name: 'John Doe',
-      address: '123 Main Street, Apt 4B',
-      city: 'New York',
-      state: 'NY',
-      zipCode: '10001'
-    },
-    paymentMethod: {
-      type: 'Visa',
-      last4: '4242',
-      expiry: '12/25'
+  useEffect(() => {
+    const fetchOrder = async () => {
+      if (!id) return;
+
+      try {
+        setLoading(true);
+        const data = await getOrder(id);
+        setOrder(data);
+      } catch (err) {
+        console.error('Error fetching order:', err);
+        setError('Failed to load order details');
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchOrder();
+  }, [id]);
+
+  const handleCancelOrder = async () => {
+    if (!id) return;
+
+    try {
+      await cancelOrder(id);
+      toast.success('Order cancelled successfully');
+      navigate('/orders');
+    } catch (err) {
+      console.error('Error cancelling order:', err);
+      toast.error('Failed to cancel order');
     }
-  };
-
-  const statusSteps = [
-    { label: 'Order Placed', icon: Package, completed: true },
-    { label: 'Order Confirmed', icon: CheckCircle, completed: true },
-    { label: 'Shipped', icon: Truck, completed: orderStatus === 'shipped' || orderStatus === 'delivered' },
-    { label: 'Delivered', icon: CheckCircle, completed: orderStatus === 'delivered' },
-  ];
-
-  const handleCancelOrder = () => {
-    toast.success('Order cancelled successfully');
-    navigate('/orders');
   };
 
   const handleDownloadInvoice = () => {
     toast.success('Invoice downloaded');
   };
+
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-background flex flex-col">
+        <TopNav />
+        <main className={`container mx-auto px-4 py-6 ${isMobile ? 'pb-20' : ''}`}>
+          <div className="h-96 bg-muted animate-pulse rounded-lg" />
+        </main>
+        {isMobile && <BottomNav />}
+      </div>
+    );
+  }
+
+  if (error || !order) {
+    return (
+      <div className="min-h-screen bg-background flex flex-col">
+        <TopNav />
+        <main className={`container mx-auto px-4 py-6 ${isMobile ? 'pb-20' : ''}`}>
+          <div className="text-center py-12">
+            <p className="text-destructive text-lg mb-4">{error || 'Order not found'}</p>
+            <Button onClick={() => navigate('/orders')}>Back to Orders</Button>
+          </div>
+        </main>
+        {isMobile && <BottomNav />}
+      </div>
+    );
+  }
+
+  const statusSteps = [
+    { label: 'Order Placed', icon: Package, completed: true },
+    { label: 'Order Confirmed', icon: CheckCircle, completed: true },
+    { label: 'Shipped', icon: Truck, completed: order.status === 'shipped' || order.status === 'delivered' },
+    { label: 'Delivered', icon: CheckCircle, completed: order.status === 'delivered' },
+  ];
 
   return (
     <div className="min-h-screen bg-background flex flex-col">
@@ -119,8 +127,8 @@ const OrderDetail = () => {
 
         <div className="flex flex-col md:flex-row md:items-center md:justify-between mb-6">
           <div>
-            <h1 className="text-3xl font-bold mb-2">Order {order.id}</h1>
-            <p className="text-muted-foreground">Placed on {order.date}</p>
+            <h1 className="text-3xl font-bold mb-2">Order {order.order_number}</h1>
+            <p className="text-muted-foreground">Placed on {new Date(order.created_at).toLocaleDateString()}</p>
           </div>
           <div className="flex gap-2 mt-4 md:mt-0">
             <Button variant="outline" onClick={handleDownloadInvoice}>
@@ -133,7 +141,7 @@ const OrderDetail = () => {
                 Track Order
               </Button>
             </Link>
-            {orderStatus === 'delivered' && (
+            {order.status === 'delivered' && (
               <Link to={`/orders/${id}/return`}>
                 <Button variant="gradient">
                   Request Return
@@ -153,27 +161,25 @@ const OrderDetail = () => {
               <div className="flex justify-between">
                 {statusSteps.map((step, index) => (
                   <div key={step.label} className="flex flex-col items-center flex-1 relative">
-                    <div className={`w-12 h-12 rounded-full flex items-center justify-center mb-2 ${
-                      step.completed ? 'bg-success text-white' : 'bg-muted'
-                    }`}>
+                    <div className={`w-12 h-12 rounded-full flex items-center justify-center mb-2 ${step.completed ? 'bg-success text-white' : 'bg-muted'
+                      }`}>
                       <step.icon className="w-6 h-6" />
                     </div>
                     <p className={`text-sm text-center ${step.completed ? 'font-semibold' : 'text-muted-foreground'}`}>
                       {step.label}
                     </p>
                     {index < statusSteps.length - 1 && (
-                      <div className={`absolute top-6 left-1/2 h-0.5 w-full ${
-                        step.completed && statusSteps[index + 1].completed ? 'bg-success' : 'bg-muted'
-                      }`} style={{ zIndex: -1 }} />
+                      <div className={`absolute top-6 left-1/2 h-0.5 w-full ${step.completed && statusSteps[index + 1].completed ? 'bg-success' : 'bg-muted'
+                        }`} style={{ zIndex: -1 }} />
                     )}
                   </div>
                 ))}
               </div>
             </div>
-            {order.estimatedDelivery && (
+            {order.estimated_delivery && (
               <div className="mt-6 p-4 bg-muted rounded-lg">
                 <p className="text-sm text-muted-foreground">Estimated Delivery</p>
-                <p className="font-semibold">{order.estimatedDelivery}</p>
+                <p className="font-semibold">{new Date(order.estimated_delivery).toLocaleDateString()}</p>
               </div>
             )}
           </CardContent>
@@ -187,26 +193,28 @@ const OrderDetail = () => {
                 <CardTitle>Order Items</CardTitle>
               </CardHeader>
               <CardContent className="space-y-4">
-                {order.products.map((product) => (
-                  <div key={product.id}>
+                {order.items.map((item) => (
+                  <div key={item.id}>
                     <div className="flex gap-4">
                       <img
-                        src={product.image}
-                        alt={product.name}
+                        src={item.product_image}
+                        alt={item.product_name}
                         className="w-20 h-20 rounded-lg object-cover"
                       />
                       <div className="flex-1">
-                        <p className="font-semibold">{product.name}</p>
-                        <p className="text-sm text-muted-foreground">Sold by {product.vendor}</p>
-                        <p className="text-sm text-muted-foreground">Qty: {product.quantity}</p>
+                        <p className="font-semibold">{item.product_name}</p>
+                        <p className="text-sm text-muted-foreground">Sold by {order.vendor_name || 'Vendor'}</p>
+                        <p className="text-sm text-muted-foreground">Qty: {item.quantity}</p>
                       </div>
                       <div className="text-right">
-                        <p className="font-bold">${product.price.toFixed(2)}</p>
-                        {orderStatus === 'delivered' && (
-                          <Button variant="outline" size="sm" className="mt-2">
-                            <Star className="w-4 h-4 mr-1" />
-                            Review
-                          </Button>
+                        <p className="font-bold">${Number(item.price).toFixed(2)}</p>
+                        {order.status === 'delivered' && (
+                          <Link to={`/products/${item.product}`}>
+                            <Button variant="outline" size="sm" className="mt-2">
+                              <Star className="w-4 h-4 mr-1" />
+                              Review
+                            </Button>
+                          </Link>
                         )}
                       </div>
                     </div>
@@ -226,12 +234,12 @@ const OrderDetail = () => {
                   </CardTitle>
                 </CardHeader>
                 <CardContent>
-                  <p className="font-semibold">{order.shippingAddress.name}</p>
-                  <p className="text-sm text-muted-foreground">{order.shippingAddress.address}</p>
+                  <p className="font-semibold">{order.shipping_address?.full_name || 'N/A'}</p>
+                  <p className="text-sm text-muted-foreground">{order.shipping_address?.street || ''}</p>
                   <p className="text-sm text-muted-foreground">
-                    {order.shippingAddress.city}, {order.shippingAddress.state} {order.shippingAddress.zipCode}
+                    {order.shipping_address?.city}, {order.shipping_address?.state} {order.shipping_address?.zip_code}
                   </p>
-                  <p className="text-sm text-muted-foreground mt-2">{order.shippingAddress.phone}</p>
+                  <p className="text-sm text-muted-foreground mt-2">{order.shipping_address?.phone || ''}</p>
                 </CardContent>
               </Card>
 
@@ -243,9 +251,8 @@ const OrderDetail = () => {
                   </CardTitle>
                 </CardHeader>
                 <CardContent>
-                  <p className="font-semibold">{order.paymentMethod.type}</p>
-                  <p className="text-sm text-muted-foreground">•••• •••• •••• {order.paymentMethod.last4}</p>
-                  <p className="text-sm text-muted-foreground">Expires {order.paymentMethod.expiry}</p>
+                  <p className="font-semibold">{order.payment_method}</p>
+                  <p className="text-sm text-muted-foreground">Status: {order.payment_status}</p>
                 </CardContent>
               </Card>
             </div>
@@ -260,20 +267,20 @@ const OrderDetail = () => {
               <CardContent className="space-y-3">
                 <div className="flex justify-between">
                   <span className="text-muted-foreground">Subtotal</span>
-                  <span className="font-semibold">${order.subtotal.toFixed(2)}</span>
+                  <span className="font-semibold">${Number(order.subtotal).toFixed(2)}</span>
                 </div>
                 <div className="flex justify-between">
                   <span className="text-muted-foreground">Shipping</span>
-                  <span className="font-semibold">${order.shipping.toFixed(2)}</span>
+                  <span className="font-semibold">${Number(order.shipping).toFixed(2)}</span>
                 </div>
                 <div className="flex justify-between">
                   <span className="text-muted-foreground">Tax</span>
-                  <span className="font-semibold">${order.tax.toFixed(2)}</span>
+                  <span className="font-semibold">${Number(order.tax).toFixed(2)}</span>
                 </div>
                 <Separator />
                 <div className="flex justify-between">
                   <span className="font-bold text-lg">Total</span>
-                  <span className="font-bold text-lg">${order.total.toFixed(2)}</span>
+                  <span className="font-bold text-lg">${Number(order.total).toFixed(2)}</span>
                 </div>
               </CardContent>
             </Card>
@@ -287,13 +294,13 @@ const OrderDetail = () => {
                   <MessageCircle className="w-4 h-4 mr-2" />
                   Contact Seller
                 </Button>
-                {order.trackingNumber && (
+                {order.tracking_number && (
                   <div className="p-3 bg-muted rounded-lg">
                     <p className="text-sm text-muted-foreground mb-1">Tracking Number</p>
-                    <p className="font-mono font-semibold">{order.trackingNumber}</p>
+                    <p className="font-mono font-semibold">{order.tracking_number}</p>
                   </div>
                 )}
-                {orderStatus !== 'delivered' && orderStatus !== 'cancelled' && (
+                {order.status !== 'delivered' && order.status !== 'cancelled' && (
                   <AlertDialog>
                     <AlertDialogTrigger asChild>
                       <Button variant="destructive" className="w-full">
